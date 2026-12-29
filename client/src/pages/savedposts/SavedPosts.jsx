@@ -1,61 +1,86 @@
-import React from 'react'
-import { AuthContext } from '../../context/AuthContext'
-import { useContext,useState,useEffect } from 'react'
-import { useParams } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'
-import Sidebar from '../../components/sidebar/Sidebar'
-import './savedposts.css'
-
-import Post from '../../components/post/Post'
-import axios from 'axios'
+import "./savedposts.css";
+import React, { useContext, useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { AuthContext } from "../../context/AuthContext";
+import Topbar from "../../components/topbar/Topbar";
+import Sidebar from "../../components/sidebar/Sidebar";
+import Post from "../../components/post/Post";
+import api from "../../api";
 
 export default function SavedPosts() {
-    // const path = 'https://i-book-backend.onrender.com'
-    const PATH = process.env.REACT_APP_PATH_TO_BACKEND || 'http://localhost:8000'
-    const {user:currentUser} = useContext(AuthContext)
-    const userId = useParams().userId
-    // console.log(currentUser)
-    const navigate = useNavigate();
+  const [openMenu, setOpenMenu] = useState(true);
+  const { user: currentUser } = useContext(AuthContext);
+  const { userId } = useParams();
+  const navigate = useNavigate();
 
-    const [posts, setPosts] = useState([])
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(false);
 
-    if(currentUser&&userId!==currentUser._id)
-    {
-        navigate('/');
+  useEffect(() => {
+    if (currentUser && userId !== currentUser._id) {
+      navigate("/", { replace: true });
     }
+  }, [currentUser, userId, navigate]);
 
-    useEffect(()=>{
-        const fetchSavedposts = async()=>{
-            if(currentUser)
-            {
-                const res = await axios.get(`${PATH}/api/posts/savedposts/${currentUser._id}`)
-                setPosts(res.data);
-                console.log(res.data);
-            }
+  useEffect(() => {
+    if (!currentUser || userId !== currentUser._id) return;
+
+    let cancelled = false;
+    const fetchSavedPosts = async () => {
+      setLoading(true);
+      try {
+        const res = await api.get(`/api/posts/savedposts/${currentUser._id}`);
+        if (!cancelled && Array.isArray(res.data)) {
+          setPosts(res.data);
         }
-
-        fetchSavedposts();
-    },[currentUser])
-
-
-    const handleDeletePost = (postId)=>{
-        setPosts(posts.filter((post)=>post._id!==postId))
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to fetch saved posts:", err.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
+    };
+
+    fetchSavedPosts();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser, userId]);
+
+  const handleDeletePost = (postId) => {
+    setPosts((prev) => prev.filter((post) => post._id !== postId));
+  };
+
+  const handleUpdatePost = (updatedPost) => {
+    setPosts((prev) =>
+      prev.map((post) => (post._id === updatedPost._id ? updatedPost : post))
+    );
+  };
 
   return (
     <>
-        <div>SavedPosts</div>
-        <div className="savedposts-container">
-            <Sidebar />
-            <div>
-                {posts && posts.map((post)=>{
-                return <Post key={post._id} post={post} handleDeletePost={handleDeletePost}/>
-                })}
-                {
-                    !posts && <div className="text">No saved posts</div>
-                }
-            </div>
+      <Topbar menu={openMenu} setmenu={setOpenMenu} />
+      <div className="savedposts-container">
+        <Sidebar open={openMenu} />
+        <div style={{ flex: 1, padding: "16px" }}>
+          <h2>Saved Posts</h2>
+          {loading && <div className="text">Loading saved posts...</div>}
+          {!loading && posts.length === 0 && (
+            <div className="text">No saved posts</div>
+          )}
+          {posts.map((post) => (
+            <Post
+              key={post._id}
+              post={post}
+              handleDeletePost={handleDeletePost}
+              handleUpdatePost={handleUpdatePost}
+            />
+          ))}
         </div>
+      </div>
     </>
-  )
+  );
 }

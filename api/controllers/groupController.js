@@ -1,169 +1,194 @@
-const Group = require('../models/Group')
-const Post = require('../models/Post');
-const User = require('../models/User');
-const mongoose = require('mongoose')
+const Group = require("../models/Group");
+const User = require("../models/User");
+const { toPublicUser } = require("../utils/sanitizeUser");
+const { isValidObjectId } = require("../utils/validation");
 
-// create a group
-const createGroup = async(req, res)=>{
-    const members = [];
-    members.push(req.body.admin);
-    req.body.members = members;
-    const userId = req.body.admin;
+// Create a group
+const createGroup = async (req, res) => {
+  try {
+    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
+    const desc = typeof req.body.desc === "string" ? req.body.desc.trim() : "";
 
-    const newGroup = new Group(req.body)
-    try{
-        const savedGroup = await newGroup.save();
-        await User.findByIdAndUpdate(userId,{$push:{groups:savedGroup._id.toString()}})
-        res.status(200).json(savedGroup);
+    if (!name || name.length < 2) {
+      return res.status(400).json("Group name must be at least 2 characters");
     }
-    catch(err){
-        res.status(500).json(err);
+
+    const userId = req.user.id;
+    const newGroup = new Group({
+      name,
+      desc,
+      admin: userId,
+      members: [userId],
+    });
+
+    const savedGroup = await newGroup.save();
+    await User.findByIdAndUpdate(userId, { $addToSet: { groups: savedGroup._id } });
+
+    return res.status(201).json(savedGroup);
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json("A group with this name already exists");
     }
-    // res.status(200).json("ok")
-}
+    console.error("Create group error:", err.message);
+    return res.status(500).json("Failed to create group");
+  }
+};
 
-
-const getGroup = async(req, res)=>{
-    const groupId = req.params.groupId
-    // const userId = req.body.userId;
-    try{
-        const group = await Group.findOne({_id:groupId})
-        if(!group)
-        {
-            res.status(403).json("Group not found")
-        }
-        res.status(200).json(group);
-    }catch(error)
-    {
-        res.status(500).json(error);
+// Get a group
+const getGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    if (!isValidObjectId(groupId)) {
+      return res.status(400).json("Invalid group ID");
     }
-}
 
-// get a list of groups
-
-const getGroupList = async(req, res)=>{
-    // const groupList = []
-    // const userId = req.params.userId
-    // console.log(userId)
-    try{
-        const user = await User.findById(req.params.userId);
-        // console.log(user)
-        const groupList = await Group.find({_id:{$in:user.groups}})
-        res.status(200).json(groupList)
-    }catch(err){
-        res.status(500).json(err)
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json("Group not found");
     }
-}
 
-// delete a group 
-// Group can be deleted by only admin
-const deleteGroup = async(req, res)=>{
-    const groupId = mongoose.Types.ObjectId(req.params.groupId)
-    // console.log(typeof(groupId))
-    try{
-        // const groupId = mongoose.Types.ObjectId(req.params.groupId)
-        const group = await Group.findOne({_id:groupId})
-        console.log(group)
-        if(group)
-        {
-            await group.deleteOne({_id:groupId})
-            res.status(200).json("Successfully Deleted")
-        }
-        else{
-            res.status(403).json("The current group Not found")
-        }
-        // res.status(200).json("OK")
+    return res.status(200).json(group);
+  } catch (error) {
+    console.error("Get group error:", error.message);
+    return res.status(500).json("Failed to fetch group");
+  }
+};
 
-    }catch(err)
-    {
-        res.status(500).json(err);
+// Get list of groups for a user
+const getGroupList = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!isValidObjectId(userId)) {
+      return res.status(400).json("Invalid user ID");
     }
-}
 
-//get the members list of a group
-const getMembersList = async(req, res)=>{
-    const groupId = mongoose.Types.ObjectId(req.params.groupId)
-    // const membersList = []
-    try{
-        const group = await Group.findOne({_id:groupId})
-        const membersList = await Promise.all(
-            group.members.map(async(userId)=>{
-                const user =await User.findById(userId)
-                const {password, updatedAt, groups, savedPosts, followers, followings, ...other} = user._doc
-                // console.log(other)
-                return other;
-            })
-        )
-        // console.log(membersList)
-        res.status(200).json(membersList)
-    }catch(err)
-    {
-        console.log(err)
-        res.status(500).json(err)
+    const user = await User.findById(userId).select("groups");
+    if (!user) {
+      return res.status(404).json("User not found");
     }
-    
-}
 
+    const groupList = await Group.find({ _id: { $in: user.groups } }).sort({ createdAt: -1 });
+    return res.status(200).json(groupList);
+  } catch (err) {
+    console.error("Get group list error:", err.message);
+    return res.status(500).json("Failed to fetch groups");
+  }
+};
 
-// join a group
-const joinGroup = async (req, res)=>{
-    const userId = req.body.userId;
-    const groupId = req.params.groupId;
-    try {
-        const user = await User.findById(userId);
-        if(!user)
-        {
-            throw Error("User not found")
-        }
-        if(user.groups.includes(groupId))
-        {
-            throw Error("Already member of that group")
-        }
-        const group = await Group.findOne({_id:groupId})
-        if(!group)
-        {
-            throw Error("Group not found")
-        }
-        await user.updateOne({$push:{groups:groupId}})
-        await group.updateOne({$push:{members:userId}})
-        res.status(200).json("Joined group successfully")
-    } catch (error) {
-        console.log(error)
-        res.status(401).json(error.message);
+// Delete a group (admin only)
+const deleteGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    if (!isValidObjectId(groupId)) {
+      return res.status(400).json("Invalid group ID");
     }
-}
 
-//leave a group
-const leaveGroup = async(req, res)=>{
-    const userId = req.body.userId;
-    const groupId = req.body.groupId;
-    try{
-        const group = await Group.findOne({_id:groupId})
-        const user = await User.findById(userId)
-        if(!user)
-        {
-            throw Error('User not found');
-        }
-        if(!group)
-        {
-            throw Error('Group not found');
-        }
-        await user.updateOne({$pull:{groups:groupId}})
-        await group.updateOne({$pull:{members:userId}})
-        res.status(200).json("Left successfully")
-    }catch(error)
-    {
-        console.log(error)
-        res.status(404).json(error.message)
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json("Group not found");
     }
-}
+
+    if (group.admin.toString() !== req.user.id && !req.user.isAdmin) {
+      return res.status(403).json("Only the group admin can delete this group");
+    }
+
+    await group.deleteOne();
+    await User.updateMany({ groups: group._id }, { $pull: { groups: group._id } });
+
+    return res.status(200).json("Successfully deleted");
+  } catch (err) {
+    console.error("Delete group error:", err.message);
+    return res.status(500).json("Failed to delete group");
+  }
+};
+
+// Get members list of a group (single batched query)
+const getMembersList = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    if (!isValidObjectId(groupId)) {
+      return res.status(400).json("Invalid group ID");
+    }
+
+    const group = await Group.findById(groupId).select("members");
+    if (!group) {
+      return res.status(404).json("Group not found");
+    }
+
+    const users = await User.find({ _id: { $in: group.members } });
+    const membersList = users.map((user) => toPublicUser(user));
+
+    return res.status(200).json(membersList);
+  } catch (err) {
+    console.error("Get members list error:", err.message);
+    return res.status(500).json("Failed to fetch group members");
+  }
+};
+
+// Join a group
+const joinGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    const userId = req.user.id;
+
+    if (!isValidObjectId(groupId)) {
+      return res.status(400).json("Invalid group ID");
+    }
+
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json("Group not found");
+    }
+
+    if (group.members.some((id) => id.toString() === userId)) {
+      return res.status(409).json("Already a member of this group");
+    }
+
+    await Promise.all([
+      User.findByIdAndUpdate(userId, { $addToSet: { groups: group._id } }),
+      Group.findByIdAndUpdate(groupId, { $addToSet: { members: userId } }),
+    ]);
+
+    return res.status(200).json("Joined group successfully");
+  } catch (error) {
+    console.error("Join group error:", error.message);
+    return res.status(500).json("Failed to join group");
+  }
+};
+
+// Leave a group
+const leaveGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    const userId = req.user.id;
+
+    if (!isValidObjectId(groupId)) {
+      return res.status(400).json("Invalid group ID");
+    }
+
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json("Group not found");
+    }
+
+    await Promise.all([
+      User.findByIdAndUpdate(userId, { $pull: { groups: group._id } }),
+      Group.findByIdAndUpdate(groupId, { $pull: { members: userId } }),
+    ]);
+
+    return res.status(200).json("Left group successfully");
+  } catch (error) {
+    console.error("Leave group error:", error.message);
+    return res.status(500).json("Failed to leave group");
+  }
+};
 
 module.exports = {
-    createGroup,
-    getGroup,
-    getGroupList,
-    joinGroup,
-    deleteGroup,
-    getMembersList,
-    leaveGroup
+  createGroup,
+  getGroup,
+  getGroupList,
+  joinGroup,
+  deleteGroup,
+  getMembersList,
+  leaveGroup,
 };

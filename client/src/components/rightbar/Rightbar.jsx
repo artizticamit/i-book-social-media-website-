@@ -1,154 +1,194 @@
-import "./rightbar.css"
-import { Users } from "../../dummyData"
-import OnlineUsers from "../onlineUsers/OnlineUsers"
-import React, { useEffect, useState } from 'react'
-import ReactDOM from 'react-dom'
-import axios from "axios"
-import { useContext } from "react"
-import { AuthContext } from "../../context/AuthContext"
-import { Add, Remove } from "@mui/icons-material"
+import "./rightbar.css";
+import { Users } from "../../dummyData";
+import OnlineUsers from "../onlineUsers/OnlineUsers";
+import React, { useEffect, useState, useContext } from "react";
+import { Link } from "react-router-dom";
+import { AuthContext } from "../../context/AuthContext";
+import api, { PF } from "../../api";
 
-
+const RELATIONSHIP_LABELS = {
+  1: "Single",
+  2: "In a relationship",
+  3: "Complicated",
+};
 
 export default function Rightbar({ user, username }) {
-
-  const PF = process.env.REACT_APP_PUBLIC_FOLDER;
-  const path = 'https://i-book-backend.onrender.com'
-  const PATH = process.env.REACT_APP_PATH_TO_BACKEND;
   const { user: currentUser, dispatch } = useContext(AuthContext);
-  const [userData, setUserData] = useState({});
-
-
-  const [friends, setFriends] = React.useState([]);
-  const [followed, setFollowed] = React.useState(currentUser.followings.includes(userData._id));
-  // const [followtext, setFollowtext] = React.useState(currentUser.followings.includes(userData._id) ? "Unfollow" : "Follow");
-
+  const [userData, setUserData] = useState(user || {});
+  const [friends, setFriends] = useState([]);
+  const [followed, setFollowed] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
 
   useEffect(() => {
-    const getUser = async () => {
-      if(username)
-      {
-        const res = await axios.get(`${PATH}/api/user?username=` + username);
-        // console.log("getuser ka data= ", res.data)
-        setUserData(res.data);
-      }
+    if (!username) {
+      setUserData(user || {});
+      return;
     }
+
+    let cancelled = false;
+    const getUser = async () => {
+      try {
+        const res = await api.get(`/api/user?username=${encodeURIComponent(username)}`);
+        if (!cancelled && res.data) {
+          setUserData(res.data);
+          if (typeof res.data.isFollowing === "boolean") {
+            setFollowed(res.data.isFollowing);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch profile user:", err.message);
+      }
+    };
     getUser();
-  }, [username])
+
+    return () => {
+      cancelled = true;
+    };
+  }, [username, user]);
 
   useEffect(() => {
+    if (!userData || !userData._id) {
+      setFriends([]);
+      return;
+    }
+
+    let cancelled = false;
     const getFriends = async () => {
       try {
-        if(userData._id)
-        {
-          const res = await axios.get(`${PATH}/api/user/friends/` + userData._id)
-          setFriends(res.data)
-          // console.log("username jiska hai uske friends ka data = ", res.data)
+        const res = await api.get(`/api/user/friends/${userData._id}`);
+        if (!cancelled && Array.isArray(res.data)) {
+          setFriends(res.data);
         }
-
       } catch (err) {
-        console.log(err)
+        if (!cancelled) {
+          console.error("Failed to fetch user friends:", err.message);
+        }
       }
-    }
+    };
     getFriends();
-  }, [userData._id])
 
-  useEffect(() => {
-    setFollowed(currentUser.followings.includes(userData._id))
-    // setFollowtext(currentUser.followings.includes(userData._id) ? "Unfollow" : "Follow")
-    // console
-    console.log(currentUser.followings.includes(userData._id))
-  }, [currentUser, userData._id])
+    return () => {
+      cancelled = true;
+    };
+  }, [userData._id]);
 
-  // console.log("user profile = ", currentUser)
-  // console.log("jiska profile ham dekh rahe hai = ", username)
+  const handleFollow = async () => {
+    if (!currentUser || !userData._id || followBusy) return;
 
-  const handleFollow = async (e) => {
-
+    setFollowBusy(true);
     try {
       if (followed) {
-        await axios.put(`${PATH}/api/user/` + userData._id + "/unfollow", { userId: currentUser._id })
-        // setFollowtext("Follow")
-        dispatch({ type: "UNFOLLOW", payload: userData._id })
+        await api.put(`/api/user/${userData._id}/unfollow`);
+        setFollowed(false);
+        setUserData((prev) => ({
+          ...prev,
+          followerCount: Math.max(0, (prev.followerCount || 0) - 1),
+        }));
+        dispatch({ type: "DECREMENT_FOLLOWING" });
       } else {
-        await axios.put(`${PATH}/api/user/` + userData._id + "/follow", { userId: currentUser._id })
-        // setFollowtext("Unfollow")
-        dispatch({ type: "FOLLOW", payload: userData._id })
+        await api.put(`/api/user/${userData._id}/follow`);
+        setFollowed(true);
+        setUserData((prev) => ({
+          ...prev,
+          followerCount: (prev.followerCount || 0) + 1,
+        }));
+        dispatch({ type: "INCREMENT_FOLLOWING" });
       }
-      // window.location.reload();
     } catch (err) {
-      console.log(err)
+      console.error("Follow action failed:", err.message);
+    } finally {
+      setFollowBusy(false);
     }
-    setFollowed(!followed)
-    // setFollowed(!followed)
+  };
 
-  }
+  const UserFriends = ({ friend }) => (
+    <div className="rightbar-followings">
+      <div className="rightbar-following">
+        <img
+          src={
+            friend.profilePicture
+              ? PF + friend.profilePicture
+              : PF + "person/noAvatar.png"
+          }
+          alt={friend.username}
+          className="rightbar-following-img"
+        />
+        <span className="rightbar-following-name">{friend.username}</span>
+      </div>
+    </div>
+  );
 
-
-  const UserFriends = ({ friend }) => {
-    return (
-      <>
-        <div className="rightbar-followings">
-          <div className="rightbar-following">
-            <img src={friend.profilePicture ? PF + friend.profilePicture : PF + "person/noAvatar.png"} alt="" className="rightbar-following-img" />
-            <span className="rightbar-following-name">{friend.username}</span>
-          </div>
+  const HomeRightbar = () => (
+    <>
+      <div className="rightbar-top">
+        <div className="popular-content">
+          <span className="rightbar-content-text">
+            This is the popular content on going.
+          </span>
+          <img src="/assets/post/6.jpeg" alt="" className="rightbar-top-img" />
+          <span className="rightbar-top-popular-content-hashtags">
+            #cat #asthetic
+          </span>
         </div>
-      </>
-    )
-  }
+      </div>
+      <div className="rightbar-bottom">
+        <div className="online-friends-heading">Online Friends</div>
+        {Users.map((u) => (
+          <OnlineUsers key={u.id} user={u} />
+        ))}
+      </div>
+    </>
+  );
 
-  const HomeRightbar = () => {
-    return (
-      <>
-        <div className="rightbar-top">
-          <div className="popular-content">
-            <span className="rightbar-content-text">This is the popular content on going.</span>
-            <img src="./assets/post/6.jpeg" alt="" className="rightbar-top-img" />
-            <span className="rightbar-top-popular-content-hashtags">#cat #asthetic</span>
-          </div>
+  const ProfileRightbar = () => (
+    <>
+      {currentUser && userData.username && userData.username !== currentUser.username && (
+        <button
+          type="button"
+          className="rightbar-follow-btn"
+          onClick={handleFollow}
+          disabled={followBusy}
+        >
+          {followed ? "Unfollow" : "Follow"}
+        </button>
+      )}
+      <h4 className="rightbar-title">User information</h4>
+      <div className="rightbar-info">
+        <div className="rightbar-info-item">
+          <span className="rightbar-info-key">Followers: </span>
+          <span className="rightbar-info-value">
+            {userData.followerCount || 0}
+          </span>
         </div>
-        <div className="rightbar-bottom">
-          <div className="online-friends-heading">Online Friends</div>
-          {Users.map((u) => (
-            <OnlineUsers key={u.id} user={u} />
-          ))}
+        <div className="rightbar-info-item">
+          <span className="rightbar-info-key">Following: </span>
+          <span className="rightbar-info-value">
+            {userData.followingCount || 0}
+          </span>
         </div>
-      </>
-    )
-  }
-
-  const ProfileRightbar = () => {
-    return (
-      <>
-        {userData.username !== currentUser.username && (
-          <button className="rightbar-follow-btn" onClick={handleFollow}>
-            {currentUser.followings.includes(userData._id) ? "Unfollow" : "Follow"}
-          </button>
-        )}
-        <h4 className="rightbar-title">User information</h4>
-        <div className="rightbar-info">
-          <div className="rightbar-info-item">
-            <span className="rightbar-info-key">City: </span>
-            <span className="rightbar-info-value">{user.city || "NA"}</span>
-          </div>
-          <div className="rightbar-info-item">
-            <span className="rightbar-info-key">From: </span>
-            <span className="rightbar-info-value">{user.from || "NA"}</span>
-          </div>
-          <div className="rightbar-info-item">
-            <span className="rightbar-info-key">Relationship: </span>
-            <span className="rightbar-info-value">{user.relationship || "NA"}</span>
-          </div>
-          <h4 className="rightbar-title">User friends</h4>
-          {friends.map(friend => {
-            return <a href={'/profile/' + friend.username} key={friend._id}><UserFriends key={friend._id} friend={friend} /></a>
-          })}
-
+        <div className="rightbar-info-item">
+          <span className="rightbar-info-key">City: </span>
+          <span className="rightbar-info-value">{userData.city || "NA"}</span>
         </div>
-      </>
-    )
-  }
+        <div className="rightbar-info-item">
+          <span className="rightbar-info-key">From: </span>
+          <span className="rightbar-info-value">{userData.from || "NA"}</span>
+        </div>
+        <div className="rightbar-info-item">
+          <span className="rightbar-info-key">Relationship: </span>
+          <span className="rightbar-info-value">
+            {RELATIONSHIP_LABELS[userData.relationship] || "NA"}
+          </span>
+        </div>
+        <h4 className="rightbar-title">Following</h4>
+        {friends.map((friend) => (
+          <Link to={`/profile/${friend.username}`} key={friend._id}>
+            <UserFriends friend={friend} />
+          </Link>
+        ))}
+      </div>
+    </>
+  );
 
   return (
     <div className="rightbar-container">
@@ -156,5 +196,5 @@ export default function Rightbar({ user, username }) {
         {username ? <ProfileRightbar /> : <HomeRightbar />}
       </div>
     </div>
-  )
+  );
 }

@@ -1,31 +1,59 @@
-const mongoose = require("mongoose")
+const mongoose = require("mongoose");
+
+const CommentSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    username: {
+      type: String,
+      required: true,
+    },
+    comment: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
+  },
+  { timestamps: true }
+);
 
 const PostSchema = new mongoose.Schema(
-    {
-        userId:{
-            type: String,
-            required: true,
-        },
-        desc:{
-            type:String,
-            max:500,
-
-        },
-        img:{
-            type:String,
-
-        },
-        likes:{
-            type:Array,
-            default:[],
-        },
-        comments:{
-            type:Array,
-            default:[],
-        }
-
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
     },
-    {timestamps: true}
+    desc: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    img: {
+      type: String,
+      default: "",
+    },
+    likes: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+    comments: {
+      type: [CommentSchema],
+      default: [],
+    },
+  },
+  { timestamps: true }
 );
+
+PostSchema.index({ userId: 1, createdAt: -1 });
+PostSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model("Post", PostSchema);

@@ -1,49 +1,27 @@
 const router = require("express").Router();
-
 const postMethod = require("../controllers/postController");
+const { verifyToken, optionalAuth } = require("../middleware/auth");
+
+// Specific routes must come before /:id
+router.get("/timeline/:userId", verifyToken, postMethod.getTimeline);
+router.get("/profile/:username", optionalAuth, postMethod.getUserPosts);
+router.get("/savedposts/:userId", verifyToken, postMethod.getsavedposts);
+router.put("/comment/:postId", verifyToken, postMethod.createComment);
 
 // Create a post
+router.post("/", verifyToken, postMethod.createPostHandler);
 
-router.post("/", postMethod.createPostHandler);
+// Save / unsave / check saved status
+router.post("/:postId/save", verifyToken, postMethod.savePost);
+router.post("/:postId/unsave", verifyToken, postMethod.unsavePost);
+router.get("/:postId/issaved/:userId", verifyToken, postMethod.isSaved);
 
-//Update a post
+// Like or unlike a post
+router.put("/:id/like", verifyToken, postMethod.likeHandler);
 
-router.put("/:id", postMethod.updatePostHandler);
-
-//Delete a post
-router.delete("/:id", postMethod.deletePostHandler);
-
-// Like a post or dislike a post
-
-router.put("/:id/like", postMethod.likeHandler);
-
-// Get a post
-
-router.get("/:id", postMethod.getPost);
-
-// get timeline posts
-
-router.get("/timeline/:userId", postMethod.getTimeline);
-
-// get user's all posts
-
-router.get("/profile/:username", postMethod.getUserPosts)
-
-// a user commenting on a post
-
-router.put("/comment/:postId", postMethod.createComment)
-
-
-// saving a post in the user database
-router.post("/:postId/save", postMethod.savePost)
-
-// unsave a post
-router.post("/:postId/unsave", postMethod.unsavePost)
-
-//getting all the users saved posts.
-router.get("/savedposts/:userId", postMethod.getsavedposts)
-
-// issaved
-router.get("/:postId/issaved/:userId",postMethod.isSaved)
+// Single post CRUD
+router.get("/:id", optionalAuth, postMethod.getPost);
+router.put("/:id", verifyToken, postMethod.updatePostHandler);
+router.delete("/:id", verifyToken, postMethod.deletePostHandler);
 
 module.exports = router;

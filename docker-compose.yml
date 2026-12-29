@@ -1,26 +1,46 @@
-version: "3"
 services:
+  mongo:
+    image: mongo:7
+    container_name: ibook-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
   nodejs-server:
     build:
       context: ./api
     ports:
       - "8000:8000"
     container_name: node-api
+    depends_on:
+      - mongo
     volumes:
-      - ./api:/api
-      - /api/node_modules
+      - ./api:/app/api
+      - /app/api/node_modules
     environment:
-      - MONGO_URL=${MONGO_URL}
-      - SECRET_KEY=${SECRET_KEY}
+      - MONGO_URL=${MONGO_URL:-mongodb://mongo:27017/ibook}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in your .env file}
+      - CLIENT_ORIGIN=${CLIENT_ORIGIN:-http://localhost:3000}
+      - PORT=8000
+
   react-client:
     build:
       context: ./client
     ports:
       - "3000:3000"
     container_name: client
+    depends_on:
+      - nodejs-server
     stdin_open: true
     environment:
-      WATCHPACK_POLLING: "true"
+      - WATCHPACK_POLLING=true
+      - REACT_APP_PATH_TO_BACKEND=${REACT_APP_PATH_TO_BACKEND:-http://localhost:8000}
+      - REACT_APP_PUBLIC_FOLDER=${REACT_APP_PUBLIC_FOLDER:-http://localhost:8000/images/}
     volumes:
       - ./client:/app/client
       - /app/client/node_modules
+
+volumes:
+  mongo_data:

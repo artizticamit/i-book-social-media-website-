@@ -1,24 +1,20 @@
-const router = require('express').Router()
-const groupMethod = require('../controllers/groupController')
+const router = require("express").Router();
+const groupMethod = require("../controllers/groupController");
+const { verifyToken } = require("../middleware/auth");
 
-// create a group
-router.post('/', groupMethod.createGroup)
+// Create a group
+router.post("/", verifyToken, groupMethod.createGroup);
 
-//get a group
-router.get('/:groupId', groupMethod.getGroup)
+// Specific routes must come before /:groupId
+router.get("/groups/:userId", verifyToken, groupMethod.getGroupList);
 
-// get the group lists
-router.get('/groups/:userId', groupMethod.getGroupList)
+// Group actions
+router.get("/:groupId/members", verifyToken, groupMethod.getMembersList);
+router.put("/:groupId/join", verifyToken, groupMethod.joinGroup);
+router.put("/:groupId/leave", verifyToken, groupMethod.leaveGroup);
 
-router.delete('/:groupId', groupMethod.deleteGroup)
+// Single group
+router.get("/:groupId", verifyToken, groupMethod.getGroup);
+router.delete("/:groupId", verifyToken, groupMethod.deleteGroup);
 
-// get members list of a group
-router.get("/:groupId/members", groupMethod.getMembersList)
-
-// join a group
-router.put("/:groupId/join", groupMethod.joinGroup)
-
-// leave a group
-router.put("/:groupId/leave", groupMethod.leaveGroup)
-
-module.exports = router
+module.exports = router;

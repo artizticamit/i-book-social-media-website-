@@ -1,51 +1,96 @@
-import { BrowserRouter as Router, Route, Link, Routes, Switch , Navigate} from "react-router-dom";
-import React from 'react';
+import React, { useContext } from "react";
+import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-dom";
 
 import Profile from "./pages/profile/Profile";
 import Home from "./pages/home/Home";
 import Login from "./pages/login/Login";
 import Signup from "./pages/signup/Signup";
-import Temp from "./components/temp/Temp"
-// import { LoginContext } from "./pages/contexts/LoginContext.jsx";
-import { useContext } from "react";
-import { AuthContext } from "./context/AuthContext";
 import SavedPosts from "./pages/savedposts/SavedPosts";
 import Group from "./pages/group/Group";
 import GroupMain from "./pages/groupMain/GroupMain";
-import Messages from "./pages/messages/Messages"; 
+import Messages from "./pages/messages/Messages";
+import { AuthContext } from "./context/AuthContext";
 
+function ProtectedRoute({ user, children }) {
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
 
 function App() {
+  const { user } = useContext(AuthContext);
 
-
-
- const {user} = useContext(AuthContext);
-
-  return ( 
-    <>
-      <Router>
-        <Routes>
-        
-          <Route exact path='/' element={
-            user ? <Home /> : <Navigate to={'/login'}/>
-          }/> 
-            
-          
-          <Route exact path='/signup' element={
-          user?<Navigate to={'/'}/>:<Signup />
-          }/>
-          <Route exact path='/login' element={
-          user?<Navigate to={'/'}/>:<Login />
-          }/>
-          <Route exact path='/profile/:username' element={<Profile />}/>
-          <Route exact path='/savedPosts/:userId' element={<SavedPosts />}/>
-          <Route exact path='/group' element={<Group/>}/>
-          <Route exact path='/group/:groupId' element={<GroupMain />}/>
-          <Route exact path='/temp/:username' element={<Temp user={user} />}/>
-          <Route exact path='/messages' element={<Messages />}/>
-        </Routes>
-      </Router>
-    </>
+  return (
+    <Router>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute user={user}>
+              <Home />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/signup"
+          element={user ? <Navigate to="/" replace /> : <Signup />}
+        />
+        <Route
+          path="/login"
+          element={user ? <Navigate to="/" replace /> : <Login />}
+        />
+        <Route
+          path="/profile/:username"
+          element={
+            <ProtectedRoute user={user}>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/savedposts/:userId"
+          element={
+            <ProtectedRoute user={user}>
+              <SavedPosts />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/savedPosts/:userId"
+          element={
+            <ProtectedRoute user={user}>
+              <SavedPosts />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/group"
+          element={
+            <ProtectedRoute user={user}>
+              <Group />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/group/:groupId"
+          element={
+            <ProtectedRoute user={user}>
+              <GroupMain />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/messages"
+          element={
+            <ProtectedRoute user={user}>
+              <Messages />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to={user ? "/" : "/login"} replace />} />
+      </Routes>
+    </Router>
   );
 }
 

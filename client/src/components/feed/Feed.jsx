@@ -1,57 +1,90 @@
-import Post from "../post/Post"
-import Share from "../share/Share"
-import "./feed.css"
-// import {Posts} from "../../dummyData"
-import React from "react";
-import ReactDOM from 'react-dom'
+import "./feed.css";
+import Post from "../post/Post";
+import Share from "../share/Share";
+import React, { useState, useEffect, useContext } from "react";
+import { AuthContext } from "../../context/AuthContext";
+import api from "../../api";
 
-import {useState, useEffect} from "react";
-import axios from "axios";
-import { useContext } from "react"
-import { AuthContext } from "../../context/AuthContext"
+export default function Feed({ username }) {
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const { user } = useContext(AuthContext);
 
-export default function Feed(props) {
-  const path = 'https://i-book-backend.onrender.com'
-  const PATH = process.env.REACT_APP_PATH_TO_BACKEND;
-  const [posts, setPosts] = useState([]); 
-  
-  const {user} = useContext(AuthContext);
-  // console.log('feed mai user ka data = ', user)
+  const handleDeletePost = (postId) => {
+    setPosts((prev) => prev.filter((post) => post._id !== postId));
+  };
 
-  const handleDeletePost = (postId)=>{
-    setPosts(posts.filter((post)=>post._id!==postId))
-  }
-
-
-  useEffect(()=>{
-    // setUserid(props.userid);
-    // console.log("feed = ",props.userid)
-    const fetchPosts = async () => {
-      const res = props.username
-      ? await axios.get(`${PATH}/api/posts/profile/`+props.username)
-      : await axios.get(`${PATH}/api/posts/timeline/${user._id}`)
-      
-      // console.log(res);
-      setPosts(res.data.sort((p1, p2)=>{
-        return new Date(p2.createdAt) - new Date(p1.createdAt)
-      }));
-      // example user id : 61ecdc3e19c3ac8008b995ce
-      // console.log(res);
+  const handlePostCreated = (newPost) => {
+    if (newPost && newPost._id) {
+      setPosts((prev) => [newPost, ...prev]);
     }
+  };
+
+  const handlePostUpdated = (updatedPost) => {
+    if (updatedPost && updatedPost._id) {
+      setPosts((prev) =>
+        prev.map((post) => (post._id === updatedPost._id ? updatedPost : post))
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (!username && (!user || !user._id)) {
+      setPosts([]);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchPosts = async () => {
+      setLoading(true);
+      try {
+        const res = username
+          ? await api.get(`/api/posts/profile/${username}`)
+          : await api.get(`/api/posts/timeline/${user._id}`);
+
+        if (!cancelled && Array.isArray(res.data)) {
+          setPosts(res.data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error("Failed to fetch posts:", err.message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
     fetchPosts();
-    // console.log("feed = ",posts)
-  }, [props.username, user._id])
+    return () => {
+      cancelled = true;
+    };
+  }, [username, user]);
 
   return (
     <div className="feed-container">
       <div className="feed-wrapper">
-        {(!props.username || user.username===props.username) && <Share />}
-        {/* <div>Total posts = {posts.length}</div> */}
-        {posts && posts.map((p)=>(
-          <Post key={p._id} post={p} handleDeletePost={handleDeletePost}/>
+        {user && (!username || user.username === username) && (
+          <Share onPostCreated={handlePostCreated} />
+        )}
+        {loading && posts.length === 0 && (
+          <div style={{ textAlign: "center", padding: "16px" }}>Loading posts...</div>
+        )}
+        {!loading && posts.length === 0 && (
+          <div style={{ textAlign: "center", padding: "16px", color: "#666" }}>
+            No posts yet.
+          </div>
+        )}
+        {posts.map((p) => (
+          <Post
+            key={p._id}
+            post={p}
+            handleDeletePost={handleDeletePost}
+            handleUpdatePost={handlePostUpdated}
+          />
         ))}
-        
       </div>
     </div>
-  )
+  );
 }
