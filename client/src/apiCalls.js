@@ -1,24 +1,17 @@
-// import { Password } from '@mui/icons-material';
-import axios from 'axios';
-import { useState } from 'react';
+import api from "./api";
 
-
-export const loginCall = async (userCredentials, dispatch)=>{
-    // const [error, setError] = useState(null)
-    const path = "https://i-book-backend.onrender.com"
-    const PATH = process.env.REACT_APP_PATH_TO_BACKEND || 'http://localhost:8000';
-    // const path = "http://localhost:8000"
-    dispatch({type:"LOGIN_START"});
-    try{
-        const res = await axios.post(`${PATH}/api/auth/login`,userCredentials);
-        const {password, ...user} = res.data
-        console.log(user)
-        localStorage.setItem('user',JSON.stringify(res.data))
-        dispatch({type:"LOGIN_SUCCESS",payload:res.data});
-    }
-    catch(err)
-    {
-        // console.log(err.response.data)
-        dispatch({type:"LOGIN_FAILURE",payload:err.response.data});
-    }
-}
+export const loginCall = async (userCredentials, dispatch) => {
+  dispatch({ type: "LOGIN_START" });
+  try {
+    const res = await api.post("/api/auth/login", userCredentials);
+    const { user, token } = res.data;
+    localStorage.setItem("user", JSON.stringify(user));
+    localStorage.setItem("token", token);
+    dispatch({ type: "LOGIN_SUCCESS", payload: { user, token } });
+  } catch (err) {
+    const message =
+      (err.response && err.response.data && (err.response.data.error || err.response.data)) ||
+      "Unable to log in. Please try again.";
+    dispatch({ type: "LOGIN_FAILURE", payload: typeof message === "string" ? message : "Login failed" });
+  }
+};

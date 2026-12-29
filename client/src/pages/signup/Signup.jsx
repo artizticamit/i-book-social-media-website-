@@ -12,7 +12,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import Typography from '@mui/material/Typography';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import CircularProgress from '@mui/material/CircularProgress';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router-dom';
 import { useSignup } from '../../hooks/useSignup';
 import './Signup.css';
 
@@ -32,7 +32,6 @@ function Copyright() {
 }
 
 export default function SignUp() {
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -123,7 +122,7 @@ export default function SignUp() {
                 {error && <div className="error-message">{error}</div>}
                 <Grid container>
                   <Grid item>
-                    <Link href="/login" variant="body2" >
+                    <Link component={RouterLink} to="/login" variant="body2">
                       {'Already have an account? Login'}
                     </Link>
                   </Grid>

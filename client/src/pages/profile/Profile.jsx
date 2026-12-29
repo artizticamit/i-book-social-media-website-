@@ -1,133 +1,150 @@
 import "./profile.css";
 import Topbar from "../../components/topbar/Topbar.jsx";
-import Sidebar from "../../components/sidebar/Sidebar.jsx"
-import Feed from "../../components/feed/Feed.jsx"
-import Rightbar from "../../components/rightbar/Rightbar.jsx"
-import React from "react";
-import {useState, useEffect} from "react";
-import axios from "axios"
-import { useParams } from "react-router";
-import { useContext } from "react";
+import Sidebar from "../../components/sidebar/Sidebar.jsx";
+import Feed from "../../components/feed/Feed.jsx";
+import Rightbar from "../../components/rightbar/Rightbar.jsx";
+import React, { useState, useEffect, useContext } from "react";
+import { useParams } from "react-router-dom";
+import { CircularProgress } from "@mui/material";
 import { AuthContext } from "../../context/AuthContext";
-import { CircularProgress } from '@mui/material';
+import api, { PF } from "../../api";
 
 export default function Profile() {
-  const PF = process.env.REACT_APP_PUBLIC_FOLDER;
-  // const path = 'https://i-book-backend.onrender.com'
-  const PATH = process.env.REACT_APP_PATH_TO_BACKEND || 'http://localhost:8000'
-
-  const [user, setUser] = useState({});
+  const [openMenu, setOpenMenu] = useState(true);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [file, setFile] = useState(null);
-  const username = useParams().username;
-  const {user:currentUser, dispatch} = useContext(AuthContext)
-  // console.log("user dat form authcontext",currentUser);
+  const [error, setError] = useState("");
+  const { username } = useParams();
+  const { user: currentUser, dispatch } = useContext(AuthContext);
 
-  useEffect(()=>{
-    const fetchUser = async ()=>{
-      
-        const res = await axios.get(`${PATH}/api/user?username=${username}`);
-        setUser(res.data);
-        console.log("profile mai milne wala data= ",res.data);
-    }
+  useEffect(() => {
+    let cancelled = false;
+    const fetchUser = async () => {
+      setError("");
+      try {
+        const res = await api.get(`/api/user?username=${encodeURIComponent(username)}`);
+        if (!cancelled) {
+          setUser(res.data);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setUser(null);
+          setError("User not found");
+        }
+      }
+    };
     fetchUser();
-  },[username])
 
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
 
-  const handleUpload = ()=>{
-    console.log("upload image prompt")
-    document.getElementById('fileInput').click(); // to trigger the input field
-  }
+  const handleUpload = () => {
+    const input = document.getElementById("fileInput");
+    if (input) input.click();
+  };
 
-  const handleProfilePhotoUpdate = async(event)=>{
-    const file = event.target.files[0];
-    if(file){
-      // setLoading(true);
-      const formData = new FormData();
-      const newFileName = Date.now() + file.name;
-      formData.append("name", newFileName);
-      formData.append("file", file);
-
-      console.log("file = ", file);
-      // console.log("formData ", formData.get('file'));
-      // for (let [key, value] of formData.entries()) {
-      //   console.log(`${key}: ${value}`);
-      // }
-
-      try{
-        const uploadRes = await axios.post(`${PATH}/api/upload`, formData, {
-          headers:{"Content-Type":"multipart/form-data"}
-        })
-
-        // console.log("upload res = ", uploadRes);
-        const newProfilePicture = newFileName;
-
-        const updatedUser = {...user, profilePicture: newProfilePicture};
-
-        setUser(updatedUser);
-
-        // console.log("updatedUser = ", updatedUser);
-
-        await axios.put(`${PATH}/api/user/${currentUser._id}`, updatedUser);
-        
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-        // Update AuthContext with the new user data
-        dispatch({ type: 'UPDATE_USER', payload: updatedUser });
-      }
-      catch(err){
-        console.log(`err message = ${err.message}`)
-      }
-      finally{
-        setLoading(false);
-      }
+  const handleProfilePhotoUpdate = async (event) => {
+    const selectedFile = event.target.files && event.target.files[0];
+    if (!selectedFile || !currentUser || !user || currentUser._id !== user._id) {
+      return;
     }
-  }
 
-  // console.log("profile = ",username, user)
+    setLoading(true);
+    setError("");
 
-  // console.log("profile = ",user.profilePicture?PF+user.profilePicture:PF+"ad.png")
+    const formData = new FormData();
+    formData.append("file", selectedFile);
+
+    try {
+      const uploadRes = await api.post("/api/upload", formData);
+      const newProfilePicture = uploadRes.data.filename;
+
+      const updateRes = await api.put(`/api/user/${currentUser._id}`, {
+        profilePicture: newProfilePicture,
+      });
+
+      const updatedUser = updateRes.data;
+      setUser(updatedUser);
+      dispatch({ type: "UPDATE_USER", payload: updatedUser });
+    } catch (err) {
+      const message =
+        (err.response && err.response.data && (err.response.data.error || err.response.data)) ||
+        "Failed to update profile photo";
+      setError(typeof message === "string" ? message : "Failed to update profile photo");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <>
-      {user.username && <Topbar/>}
+      <Topbar menu={openMenu} setmenu={setOpenMenu} />
       <div className="profile-container">
-        <Sidebar />
+        <Sidebar open={openMenu} />
         <div className="profile-right">
-          <div className="profile-right-top">
-            <div className="profile-cover">
-              <img src={PF+user.coverPicture} alt="" className="profile-cover-img" />
-              <div className="profile-img-container">
-              {
-                currentUser && currentUser._id === user._id && (
-
-                <span className="profile-img-upload-text" onClick={handleUpload} >Upload</span>
-                )
-              }
-              {
-                loading ? (
-                  <CircularProgress />
-                ) : (
-                  <img src={user.profilePicture ? PF+user.profilePicture:PF+"person/noAvatar.png"} alt="" className="profile-user-img" />
-                )
-              }
-              <input 
-                type="file"
-                id="fileInput"
-                style={{display:"none"}}
-                onChange={handleProfilePhotoUpdate}
-              />
-              </div>
-            </div>
-          </div>
-          <div className="profile-info">
-            <h4 className="profile-info-name">{user.username&& user.username}</h4>
-          </div>
-          <div className="profile-right-bottom">
-            {user.username && <Feed username={username} />}
-            {user.username && <Rightbar user={currentUser} username={username} />}
-          </div>
+          {error && !user ? (
+            <div style={{ padding: "24px", textAlign: "center" }}>{error}</div>
+          ) : (
+            user && (
+              <>
+                <div className="profile-right-top">
+                  <div className="profile-cover">
+                    {user.coverPicture && (
+                      <img
+                        src={PF + user.coverPicture}
+                        alt={`${user.username} cover`}
+                        className="profile-cover-img"
+                      />
+                    )}
+                    <div className="profile-img-container">
+                      {currentUser && currentUser._id === user._id && (
+                        <span
+                          className="profile-img-upload-text"
+                          onClick={handleUpload}
+                        >
+                          Upload
+                        </span>
+                      )}
+                      {loading ? (
+                        <CircularProgress />
+                      ) : (
+                        <img
+                          src={
+                            user.profilePicture
+                              ? PF + user.profilePicture
+                              : PF + "person/noAvatar.png"
+                          }
+                          alt={user.username}
+                          className="profile-user-img"
+                        />
+                      )}
+                      <input
+                        type="file"
+                        id="fileInput"
+                        accept=".png,.jpeg,.jpg,.webp,.gif"
+                        style={{ display: "none" }}
+                        onChange={handleProfilePhotoUpdate}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="profile-info">
+                  <h4 className="profile-info-name">{user.username}</h4>
+                  {error && (
+                    <div style={{ color: "crimson", fontSize: "13px" }}>{error}</div>
+                  )}
+                </div>
+                <div className="profile-right-bottom">
+                  <Feed username={username} />
+                  <Rightbar user={user} username={username} />
+                </div>
+              </>
+            )
+          )}
         </div>
       </div>
     </>
-  )
+  );
 }

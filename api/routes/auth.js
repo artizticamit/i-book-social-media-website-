@@ -1,19 +1,14 @@
 const router = require("express").Router();
 const auth = require("../controllers/authController");
-const cors = require("cors");
-const express = require("express");
-const app = express();
+const { verifyToken } = require("../middleware/auth");
 
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-//REgister
-
+// Register
 router.post("/register", auth.handleRegister);
 
-// LOGIN
-
+// Login
 router.post("/login", auth.handleLogin);
+
+// Get current authenticated user
+router.get("/me", verifyToken, auth.getCurrentUser);
 
 module.exports = router;

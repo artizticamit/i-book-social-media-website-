@@ -1,95 +1,147 @@
 const express = require("express");
 const fs = require("fs");
-
+const path = require("path");
+const crypto = require("crypto");
 const cors = require("cors");
-const Axios = require("axios");
 const helmet = require("helmet");
 const dotenv = require("dotenv");
 const mongoose = require("mongoose");
 const morgan = require("morgan");
 const multer = require("multer");
-const path = require("path");
-const passport = require('passport')
-const session = require('express-session')
 
 const userRoute = require("./routes/users");
 const authRoute = require("./routes/auth");
 const postRoute = require("./routes/posts");
-const groupRoute = require("./routes/group")
-
-const app = express();
+const groupRoute = require("./routes/group");
+const { verifyToken } = require("./middleware/auth");
 
 dotenv.config();
 
-mongoose.connect(process.env.MONGO_URL, () => {
-  console.log("Connected to mongoDB");
-});
+const requiredEnvVars = ["MONGO_URL", "SECRET_KEY"];
+for (const envVar of requiredEnvVars) {
+  if (!process.env[envVar]) {
+    console.error(`Missing required environment variable: ${envVar}`);
+    process.exit(1);
+  }
+}
 
-// Middle ware
+const app = express();
+
+// Ensure uploads directory exists
+const uploadsDir = path.join(__dirname, "public", "images", "uploads");
+fs.mkdirSync(uploadsDir, { recursive: true });
+
+// Security & core middleware (must precede routes)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+
+const allowedOrigins = process.env.CLIENT_ORIGIN
+  ? process.env.CLIENT_ORIGIN.split(",").map((origin) => origin.trim())
+  : ["http://localhost:3000"];
+
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  })
+);
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
-app.use(cors());
-
-app.use(helmet());
+app.use(express.json({ limit: "1mb" }));
 app.use(morgan("common"));
 
+// Static assets & uploaded images
+app.use("/images", express.static(path.join(__dirname, "public", "images")));
 
+// Health check
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
 
+// API routes
 app.use("/api/user", userRoute);
 app.use("/api/auth", authRoute);
 app.use("/api/posts", postRoute);
-app.use("/api/group", groupRoute)
+app.use("/api/group", groupRoute);
 
+// Hardened image upload endpoint
+const ALLOWED_MIME_TYPES = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
 
-// app.use(
-//   cors({
-//     origin: ["http://localhost:3000", "http://192.168.1.7:8000"],
-//     methods: ["GET", "POST","DELETE", "PUT"],
-//     credentials: true,
-//     allowedHeaders: ['Content-Type', 'Authorization'],
-//   })
-// );
-
-
-// I enabled the cors in the server.js file and it worked for me.
-app.use((req, res, next)=>{
-  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
-  next();
-})
-  
-  const storage = multer.diskStorage({
-    destination: (req, file, cb)=>{
-      cb(null, "public/images")
-    },
-    filename: (req, file, cb)=>{
-      console.log(req.body.name)
-      cb(null, req.body.name)
-    },
-  })
-  
-  const upload = multer({storage: storage});
-  app.post("/api/upload", upload.single("file"), (req, res)=>{
-    res.set("Access-Control-Allow-Origin", "*")
-    try{
-      console.log("image uploaded successfully")
-      return res.status(200).json("File uploaded successfully");
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const ext = ALLOWED_MIME_TYPES[file.mimetype];
+    if (!ext) {
+      return cb(new Error("Only JPEG, PNG, WebP, and GIF images are allowed"));
     }
-    catch(err)
-    {
-      console.log(err);
-    }
-  })
-  
-  app.use("/images", express.static(path.join(__dirname, "/public/images")))
-
-
-app.post("/login", (req, res) => {
-  const username = req.body.email;
-  const password = req.body.password;
+    return cb(null, `${crypto.randomUUID()}${ext}`);
+  },
 });
 
-const PORT = 8000;
-
-app.listen(PORT, () => {
-  console.log(`Server started at port : ${PORT}`);
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB
+  },
+  fileFilter: (req, file, cb) => {
+    if (!ALLOWED_MIME_TYPES[file.mimetype]) {
+      return cb(new Error("Only JPEG, PNG, WebP, and GIF images are allowed"));
+    }
+    return cb(null, true);
+  },
 });
+
+app.post("/api/upload", verifyToken, (req, res) => {
+  upload.single("file")(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (err) {
+      return res.status(400).json({ error: err.message });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: "No image file provided" });
+    }
+    return res.status(200).json({
+      message: "File uploaded successfully",
+      filename: `uploads/${req.file.filename}`,
+    });
+  });
+});
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: "Route not found" });
+});
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  res.status(err.status || 500).json({
+    error: err.message || "Internal server error",
+  });
+});
+
+const PORT = process.env.PORT || 8000;
+
+mongoose
+  .connect(process.env.MONGO_URL)
+  .then(() => {
+    console.log("Connected to MongoDB");
+    app.listen(PORT, () => {
+      console.log(`Server started at port: ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error("Failed to connect to MongoDB:", err.message);
+    process.exit(1);
+  });

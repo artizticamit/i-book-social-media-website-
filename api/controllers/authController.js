@@ -1,69 +1,109 @@
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
-const validator = require('validator')
-const jwt = require('jsonwebtoken')
+const validator = require("validator");
+const jwt = require("jsonwebtoken");
+const { toPrivateUser } = require("../utils/sanitizeUser");
 
-const createToken = (_id)=>{
-  return jwt.sign({_id}, process.env.SECRET_KEY, {expiresIn:'1d'})
-}
+const createToken = (_id) => {
+  return jwt.sign({ _id }, process.env.SECRET_KEY, { expiresIn: "7d" });
+};
 
 const handleRegister = async (req, res) => {
   try {
-    // Generate hashed password
-    const exists = await User.findOne({ email: req.body.email })
-    if (exists) {
-      throw Error('Email already in use!')
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+
+    if (!email || !password || !username) {
+      return res.status(400).json("All fields must be filled");
     }
-    if ((!req.body.email || !req.body.password) || !req.body.username) {
-      throw Error("All fields must be filled")
+    if (!validator.isEmail(email)) {
+      return res.status(400).json("Email is not valid");
     }
-    if (!validator.isEmail(req.body.email)) {
-      throw Error('Email is not valid')
+    if (username.length < 3 || username.length > 20) {
+      return res.status(400).json("Username must be between 3 and 20 characters");
+    }
+    if (password.length < 6) {
+      return res.status(400).json("Password must be at least 6 characters");
+    }
+
+    const existingEmail = await User.findOne({ email });
+    if (existingEmail) {
+      return res.status(409).json("Email already in use");
+    }
+
+    const existingUsername = await User.findOne({ username });
+    if (existingUsername) {
+      return res.status(409).json("Username already taken");
     }
 
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(req.body.password, salt);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Creates new user
     const newUser = new User({
-      username: req.body.username,
-      email: req.body.email,
+      username,
+      email,
       password: hashedPassword,
     });
 
-    // save user and return response
     const user = await newUser.save();
-    console.log(user);
-    res.status(200).json(user);
+    const token = createToken(user._id);
+
+    return res.status(201).json({
+      user: toPrivateUser(user),
+      token,
+    });
   } catch (err) {
-    console.log(err.message)
-    res.status(400).json(err.message);
+    if (err.code === 11000) {
+      return res.status(409).json("Email or username already exists");
+    }
+    console.error("Register error:", err.message);
+    return res.status(500).json("Failed to register user");
   }
 };
 
 const handleLogin = async (req, res) => {
   try {
-    const user = await User.findOne({ email: req.body.email });
-    // console.log("user = "+user);
-    if ((!req.body.email || !req.body.password)) {
-      throw Error("All fields must be filled")
-    }
-    if (!user) {
-      throw Error('Invalid Email');
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+
+    if (!email || !password) {
+      return res.status(400).json("All fields must be filled");
     }
 
-    const validated = await bcrypt.compare(req.body.password, user.password);
+    const user = await User.findOne({ email }).select("+password");
+    if (!user) {
+      return res.status(401).json("Invalid email or password");
+    }
+
+    const validated = await bcrypt.compare(password, user.password);
     if (!validated) {
-      throw Error('Wrong Passsword');
+      return res.status(401).json("Invalid email or password");
     }
 
     const token = createToken(user._id);
 
-    res.status(200).json(user)
-
+    return res.status(200).json({
+      user: toPrivateUser(user),
+      token,
+    });
   } catch (err) {
-    res.status(400).json(err.message);
+    console.error("Login error:", err.message);
+    return res.status(500).json("Failed to log in");
   }
 };
 
-module.exports = { handleRegister, handleLogin };
+const getCurrentUser = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json("User not found");
+    }
+    return res.status(200).json(toPrivateUser(user));
+  } catch (err) {
+    console.error("Get current user error:", err.message);
+    return res.status(500).json("Failed to load current user");
+  }
+};
+
+module.exports = { handleRegister, handleLogin, getCurrentUser };

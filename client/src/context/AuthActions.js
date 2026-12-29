@@ -1,25 +1,31 @@
-export const LoginStart = (userCredentials)=>({
-    type:"LOGIN_START",
+export const LoginStart = () => ({
+  type: "LOGIN_START",
 });
 
-export const LOGIN_SUCCESS = (user)=>({
-    type:"LOGIN_SUCCESS",
-    payload:user,
+export const LoginSuccess = (user, token) => ({
+  type: "LOGIN_SUCCESS",
+  payload: { user, token },
 });
 
-export const LOGIN_FAILURE = (error)=>({
-    type: "LOGIN_FAILURE",
-    payload:error,
+export const LoginFailure = (error) => ({
+  type: "LOGIN_FAILURE",
+  payload: error,
 });
 
-export const Follow = (userId)=>({
-    type:"FOLLOW",
-    payload:userId,
+export const IncrementFollowing = () => ({
+  type: "INCREMENT_FOLLOWING",
+});
 
-})
+export const DecrementFollowing = () => ({
+  type: "DECREMENT_FOLLOWING",
+});
 
-export const Unfollow = (userId)=>({
-    type:"UNFOLLOW",
-    payload:userId,
+export const JoinGroup = (groupId) => ({
+  type: "JOIN_GROUP",
+  payload: groupId,
+});
 
-})
+export const LeaveGroup = (groupId) => ({
+  type: "LEAVE_GROUP",
+  payload: groupId,
+});

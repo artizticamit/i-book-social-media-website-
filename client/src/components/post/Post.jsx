@@ -1,299 +1,351 @@
-import "./post.css"
-import {MoreVert} from "@mui/icons-material"
-import {Users} from "../../dummyData"
-import { useState, useEffect, useRef } from "react";
-import React from 'react'
-import ReactDOM from 'react-dom'
-import axios from "axios";
-// import {format} from "timeago.js"
-import { useContext } from "react";
-import { AuthContext } from "../../context/AuthContext";
+import "./post.css";
+import { MoreVert } from "@mui/icons-material";
+import React, { useState, useEffect, useRef, useContext } from "react";
 import { Link } from "react-router-dom";
-import Comments from '../comments/Comments'
-import moment from "moment"
+import moment from "moment";
+import { AuthContext } from "../../context/AuthContext";
+import Comments from "../comments/Comments";
+import api, { PF } from "../../api";
 
+export default function Post({ post, handleDeletePost, handleUpdatePost }) {
+  const { user: currentUser } = useContext(AuthContext);
 
+  const initialLikeCount =
+    typeof post.likeCount === "number"
+      ? post.likeCount
+      : Array.isArray(post.likes)
+      ? post.likes.length
+      : 0;
 
-export default function ({post, handleDeletePost}) {
-  // console.log(post)
-  // const user = Users.filter((u)=> u.id === post.userId );
-  // if(user.length>0)console.log(user[0].username);
-  // user.map((u)=> console.log(u));
-  const options1 = [
-    {value:"delete", label:"delete"},
-    {value:"edit", label:"edit"},
-    {value:"save", label:"save"},
-   ]
+  const initialIsLiked =
+    typeof post.isLiked === "boolean"
+      ? post.isLiked
+      : Boolean(
+          currentUser &&
+            Array.isArray(post.likes) &&
+            post.likes.includes(currentUser._id)
+        );
 
-   const options2= [
-    {value:"save", label:"save"},
-   ]
-
-  const [options, setOptions] = useState(options2);
-  // setOptions(options2);
-
-  const PF = process.env.REACT_APP_PUBLIC_FOLDER;
-  const path = 'https://i-book-backend.onrender.com';
-  const PATH = process.env.REACT_APP_PATH_TO_BACKEND;
-
-  const [like, setLike] = useState(post.likes.length);
-  const [isLiked, setIsLiked] = useState(false);
-  const [user, setUser] = useState({});
-  const [showmenu, setShowmenu] = useState(false);
-  const [selectedvalue, setSelectedvalue] = useState(null);
-
+  const [like, setLike] = useState(initialLikeCount);
+  const [isLiked, setIsLiked] = useState(initialIsLiked);
+  const [showMenu, setShowMenu] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [commentData, setCommentData] = useState("");
-
-  const {user:currentUser} = useContext(AuthContext);
-  const [isDeleted, setIsDeleted] = useState(false);
   const [comments, setComments] = useState(post.comments || []);
-  const [isSaved, setIsSaved] = useState(currentUser&&post&& currentUser.savedPosts.includes(post._id));
+  const [isSaved, setIsSaved] = useState(
+    typeof post.isSaved === "boolean"
+      ? post.isSaved
+      : Boolean(
+          currentUser &&
+            Array.isArray(currentUser.savedPosts) &&
+            currentUser.savedPosts.includes(post._id)
+        )
+  );
+  const [isEditing, setIsEditing] = useState(false);
+  const [editDesc, setEditDesc] = useState(post.desc || "");
+  const [isDeleted, setIsDeleted] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
 
   const postRef = useRef(null);
-
-
-  // for checking if the current post is inside the saved lists of post of the current user
-  // Check if the post is saved or not on component load
-  useEffect(() => {
-    const checkPostSaved = async () => {
-      try {
-        const response = await axios.get(
-          `${PATH}/api/posts/${post._id}/issaved/${currentUser._id}`
-        );
-        setIsSaved(response.data);
-      } catch (err) {
-        console.log(err);
-      }
-    };
-
-    checkPostSaved();
-  }, [post._id, currentUser._id]);
-
-
-  // this os for fetching userdetails
-  useEffect(()=>{
-    const fetchUsers = async ()=>{
-      const response = await axios.get(`${PATH}/api/user?userId=${post.userId}`)
-      setUser(response.data)
-      // console.log(response)      
-    }
-    fetchUsers();
-    // console.log("post =",user)
-  }, [post.userId])
-
-
-  // this like handler
-  const likeHandler = async()=>{
-    // first we have to fetch the post and check if the current user have liked the post or not and handle tha case.
-
-    try{
-      await axios.put(`${PATH}/api/posts/`+post._id+"/like", {userId: currentUser._id})
-    }
-    catch(err){
-      console.log(err)
-    }
-
-    setLike(isLiked ? like-1 : like+1);
-    setIsLiked(isLiked? false : true);
-  }
-
-  
-  // this is for checking the like status and setting iit accordingly
-  useEffect(()=>{
-    setIsLiked(post.likes.includes(currentUser._id))
-
-  },[currentUser._id, post.likes])
-
-  // this handles the menu
-  const handlePostClick = ()=>{
-    setShowmenu(!showmenu)
-  }
-
-  // Option item click handler
-  const handleItemClick = (option) => {
-    if (option.value === "delete") {
-      // Handle delete option
-      handlePostDelete();
-    } else if (option.value === "edit") {
-      // Handle edit option
-    } else if (option.value === "save" || option.value==="unsave") {
-      // Handle save option
-      handleSavePost();
-      setIsSaved(!isSaved);
-    }
-    console.log(option.value);
-    setShowmenu(!showmenu);
-  };
-
-  // useEffect(()=>{
-  //     setComments(post.comments);
-  //     console.log("comments = ", comments)
-  // },[post])
-
-
-  // this is use for shwowing comments on clicking .
-  const handleShowComments = ()=>{
-    setShowComments(!showComments)
-  }
-
-  // comment giving it to backend.
-  const handleComment = async()=>{
-    try{
-      if(post._id && currentUser)
-      {
-        if(commentData!=="")
-        {
-
-          const res = await axios.put(`${PATH}/api/posts/comment/`+post._id, {username:currentUser.username, comment:commentData})
-          // console.log(res);
-          setComments([...comments,res.data]);
-          setCommentData("");
-        }
-      }
-    }catch(err)
-    {
-      console.log(err);
-    }
-  }
+  const author = post.author || {};
+  const authorUsername = author.username || "Unknown";
+  const authorAvatar = author.profilePicture
+    ? PF + author.profilePicture
+    : PF + "person/noAvatar.png";
+  const isOwner = Boolean(
+    currentUser &&
+      post.userId &&
+      currentUser._id === (typeof post.userId === "string" ? post.userId : post.userId._id)
+  );
 
   useEffect(() => {
-    // Set options based on user role
-    const updatedOptions = []
-    if (user && currentUser && user._id === currentUser._id) {
-      updatedOptions.push({value:"delete",label:"Delete"})
-      updatedOptions.push({value:"edit",label:"Edit"})
-    }
-    if(isSaved)
-    {
-      updatedOptions.push({value:"unsave",label:"Unsave"})
-    }
-    else{
-      updatedOptions.push({value:"save",label:"Save"})  
-    }
-    setOptions(updatedOptions)
-  }, [currentUser, user, isSaved]);
+    setLike(initialLikeCount);
+    setIsLiked(initialIsLiked);
+  }, [initialLikeCount, initialIsLiked]);
 
   useEffect(() => {
-    // Close menu when clicking outside of it
+    setEditDesc(post.desc || "");
+  }, [post.desc]);
+
+  useEffect(() => {
     const handleClickOutside = (event) => {
       if (postRef.current && !postRef.current.contains(event.target)) {
-        setShowmenu(false);
+        setShowMenu(false);
         setShowComments(false);
       }
     };
 
-    document.addEventListener('click', handleClickOutside);
-
+    document.addEventListener("click", handleClickOutside);
     return () => {
-      document.removeEventListener('click', handleClickOutside);
+      document.removeEventListener("click", handleClickOutside);
     };
   }, []);
 
-  const handlePostDelete =async ()=>{
-    const confirmDelete = window.confirm("Are you sure you want to delete this post?")
+  const showTransientStatus = (msg) => {
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage(""), 2500);
+  };
 
-    if(confirmDelete)
-    {
-      try{
-        if(currentUser._id==post.userId)
-        {
-          const res = await axios.delete(`${PATH}/api/posts/${post._id}?userId=${currentUser._id}`)
-          setIsDeleted(true);
-          handleDeletePost(post._id);
-          console.log(res.data);
-        }
-        
-      }catch(err){
-        console.log(err);
+  const likeHandler = async () => {
+    if (!currentUser) return;
+
+    const prevLiked = isLiked;
+    const prevCount = like;
+    setIsLiked(!prevLiked);
+    setLike(prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1);
+
+    try {
+      const res = await api.put(`/api/posts/${post._id}/like`);
+      if (res.data && typeof res.data.likeCount === "number") {
+        setLike(res.data.likeCount);
+        setIsLiked(Boolean(res.data.isLiked));
       }
+    } catch (err) {
+      setIsLiked(prevLiked);
+      setLike(prevCount);
+      console.error("Failed to toggle like:", err.message);
     }
-  }
+  };
 
-  if(isDeleted)
-  {
+  const handleComment = async (e) => {
+    if (e) e.preventDefault();
+    const trimmed = commentData.trim();
+    if (!trimmed || !currentUser) return;
+
+    try {
+      const res = await api.put(`/api/posts/comment/${post._id}`, {
+        comment: trimmed,
+      });
+      setComments((prev) => [...prev, res.data]);
+      setCommentData("");
+    } catch (err) {
+      console.error("Failed to add comment:", err.message);
+    }
+  };
+
+  const handlePostDelete = async () => {
+    const confirmDelete = window.confirm(
+      "Are you sure you want to delete this post?"
+    );
+    if (!confirmDelete) return;
+
+    try {
+      await api.delete(`/api/posts/${post._id}`);
+      setIsDeleted(true);
+      if (typeof handleDeletePost === "function") {
+        handleDeletePost(post._id);
+      }
+    } catch (err) {
+      console.error("Failed to delete post:", err.message);
+      showTransientStatus("Could not delete post");
+    }
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = editDesc.trim();
+    if (!trimmed && !post.img) return;
+
+    try {
+      const res = await api.put(`/api/posts/${post._id}`, { desc: trimmed });
+      setIsEditing(false);
+      if (typeof handleUpdatePost === "function") {
+        handleUpdatePost(res.data);
+      }
+      showTransientStatus("Post updated");
+    } catch (err) {
+      console.error("Failed to update post:", err.message);
+      showTransientStatus("Could not update post");
+    }
+  };
+
+  const handleSavePost = async () => {
+    if (!currentUser) return;
+
+    try {
+      if (isSaved) {
+        await api.post(`/api/posts/${post._id}/unsave`);
+        setIsSaved(false);
+        showTransientStatus("Post unsaved");
+      } else {
+        await api.post(`/api/posts/${post._id}/save`);
+        setIsSaved(true);
+        showTransientStatus("Post saved");
+      }
+    } catch (err) {
+      console.error("Failed to toggle save:", err.message);
+      showTransientStatus("Action failed");
+    }
+  };
+
+  const options = [];
+  if (isOwner) {
+    options.push({ value: "edit", label: "Edit" });
+    options.push({ value: "delete", label: "Delete" });
+  }
+  options.push({
+    value: isSaved ? "unsave" : "save",
+    label: isSaved ? "Unsave" : "Save",
+  });
+
+  const handleItemClick = (option) => {
+    setShowMenu(false);
+    if (option.value === "delete") {
+      handlePostDelete();
+    } else if (option.value === "edit") {
+      setIsEditing(true);
+    } else if (option.value === "save" || option.value === "unsave") {
+      handleSavePost();
+    }
+  };
+
+  if (isDeleted) {
     return null;
   }
 
-
-  const handleSavePost = async()=>{
-    try{
-      if(currentUser && post)
-      {
-        let res;
-        if(isSaved)
-        {
-          //unsave the post
-          res = await axios.post(`${PATH}/api/posts/${post._id}/unsave`, {userId:currentUser._id})
-          setIsSaved(false);
-        }
-        else{
-          //save the post
-          res = await axios.post(`${PATH}/api/posts/${post._id}/save`, {userId:currentUser._id})
-          setIsSaved(true);
-        }
-        // const res = await axios.post('https://i-book-backend.onrender.com/api/posts/savepost/'+currentUser._id, {postId:post._id})
-        // handleSavedPost(post._id);
-        window.alert(res.data)
-        console.log(res.data)
-      }
-    }catch(err)
-    {
-      console.log(err.message);
-      window.alert(err.response.data)
-    }
-  }
-  
   return (
     <div className="post-container">
-        <div className="post-wrapper" ref={postRef}>
-          <div className="post-top">
-            <div className="post-top-left">
-            <a href={`/profile/${user.username}`} style={{textDecoration:"none", color:"black", display:"flex", alignItems:"center"}}>
-              <img src={user.profilePicture?PF+user.profilePicture:PF+"person/noAvatar.png"} alt="" className="post-profile-pic" loading="lazy" />
-              <span className="post-username">{user.username}</span>
-            </a>
-              <span className="post-timelapse" >{moment(post.createdAt).fromNow()}</span>
-
-            </div>
-            <div className="post-top-right" onClick={handlePostClick}>
-              <MoreVert />
-              {showmenu && <div className="dropdown-menu">
-                {options.map(option=>{
-                  return <div key={option.value} onClick={()=>{handleItemClick(option)}} className="dropdown-item">{option.value}</div>
-                })}
+      <div className="post-wrapper" ref={postRef}>
+        <div className="post-top">
+          <div className="post-top-left">
+            <Link
+              to={`/profile/${authorUsername}`}
+              style={{
+                textDecoration: "none",
+                color: "black",
+                display: "flex",
+                alignItems: "center",
+              }}
+            >
+              <img
+                src={authorAvatar}
+                alt={authorUsername}
+                className="post-profile-pic"
+                loading="lazy"
+              />
+              <span className="post-username">{authorUsername}</span>
+            </Link>
+            <span className="post-timelapse">
+              {moment(post.createdAt).fromNow()}
+            </span>
+          </div>
+          <div
+            className="post-top-right"
+            onClick={() => setShowMenu((prev) => !prev)}
+          >
+            <MoreVert />
+            {showMenu && (
+              <div className="dropdown-menu">
+                {options.map((option) => (
+                  <div
+                    key={option.value}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleItemClick(option);
+                    }}
+                    className="dropdown-item"
+                  >
+                    {option.label}
+                  </div>
+                ))}
               </div>
-              }
-            </div>
+            )}
           </div>
-          <div className="post-center">
-            <span className="post-center-text">{post.desc}</span>
-            <img src={PF+post.img} alt="" className="post-center-img" />
-          </div>
-          <div className="post-bottom">
-            <div className="post-bottom-left">
-              <div className="post-likes">
-                <img  src="/assets/like.png" alt="" className="post-like-icon" onClick={likeHandler} />
-                <img  src="/assets/heart.png" alt="" className="post-like-icon" onClick={likeHandler} />
-                <span className="post-likes-counter">{like} people like this.</span>
-              </div>
-            </div>
-            <div className="post-bottom-right" onClick={handleShowComments}>
-              comments
-            </div>
-          </div>
-          {
-            showComments && <div className="comment-wrapper">
-            <div className="comment-handler-container">
-              <input type="text" className="comment-input" autoFocus value={commentData} onChange={(e)=>{setCommentData(e.target.value)}} placeholder="Write Comment"/>
-              <button className="comment-btn-submit" onClick={handleComment}>Post</button>
-            </div>
-              {comments.map((comment)=>(
-                    <Comments comment={comment} key={comment.username+ comment.comment}/>
-                  ))}
-          </div>
-          }
         </div>
+
+        <div className="post-center">
+          {isEditing ? (
+            <form onSubmit={handleEditSubmit} style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
+              <input
+                type="text"
+                className="comment-input"
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                autoFocus
+              />
+              <button type="submit" className="comment-btn-submit">
+                Save
+              </button>
+              <button
+                type="button"
+                className="comment-btn-submit"
+                onClick={() => {
+                  setIsEditing(false);
+                  setEditDesc(post.desc || "");
+                }}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            post.desc && <span className="post-center-text">{post.desc}</span>
+          )}
+          {post.img && (
+            <img
+              src={PF + post.img}
+              alt={post.desc || "Post attachment"}
+              className="post-center-img"
+              loading="lazy"
+            />
+          )}
+        </div>
+
+        <div className="post-bottom">
+          <div className="post-bottom-left">
+            <div className="post-likes">
+              <img
+                src="/assets/like.png"
+                alt="Like"
+                className="post-like-icon"
+                onClick={likeHandler}
+              />
+              <img
+                src="/assets/heart.png"
+                alt="Heart"
+                className="post-like-icon"
+                onClick={likeHandler}
+              />
+              <span className="post-likes-counter">
+                {like} {like === 1 ? "person likes" : "people like"} this.
+              </span>
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            {statusMessage && (
+              <span style={{ fontSize: "12px", color: "#555" }}>
+                {statusMessage}
+              </span>
+            )}
+            <div
+              className="post-bottom-right"
+              onClick={() => setShowComments((prev) => !prev)}
+            >
+              {comments.length > 0 ? `${comments.length} comments` : "comments"}
+            </div>
+          </div>
+        </div>
+
+        {showComments && (
+          <div className="comment-wrapper">
+            <form className="comment-handler-container" onSubmit={handleComment}>
+              <input
+                type="text"
+                className="comment-input"
+                autoFocus
+                value={commentData}
+                onChange={(e) => setCommentData(e.target.value)}
+                placeholder="Write Comment"
+              />
+              <button type="submit" className="comment-btn-submit">
+                Post
+              </button>
+            </form>
+            {comments.map((comment, idx) => (
+              <Comments comment={comment} key={comment._id || idx} />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
-  )
+  );
 }

@@ -1,35 +1,34 @@
-import axios from 'axios'
-import { useState, useContext } from 'react'
-import { AuthContext } from '../context/AuthContext'
+import { useState, useContext } from "react";
+import { AuthContext } from "../context/AuthContext";
+import api from "../api";
 
+export const useLogin = () => {
+  const [error, setError] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const { dispatch } = useContext(AuthContext);
 
-export const useLogin = ()=>{
-    const path = 'https://i-book-backend.onrender.com'
-    const PATH = process.env.REACT_APP_PATH_TO_BACKEND;
-    const [error, setError] = useState(null);
-    const [isLoading, setIsLoading] = useState(null);
+  const login = async (email, password) => {
+    setIsLoading(true);
+    setError(null);
+    dispatch({ type: "LOGIN_START" });
 
-    const {user, dispatch} = useContext(AuthContext);
-    console.log(user);
-
-    dispatch({type:'LOGIN_START'})
-    const login = async(email, password)=>{
-        setIsLoading(true);
-
-        try{
-            const res = await axios.post(`${PATH}api/auth/login`, {email:email, password:password})
-            const {password, ...user} = res.data
-            console.log(user)
-            setIsLoading(false);
-            setError(false);
-            localStorage.setItem('user',JSON.stringify(user))
-            dispatch({type:"LOGIN_SUCCESS",payload:res.data});
-
-        }catch(err){
-            setIsLoading(false);
-            setError(err.response.data);
-            dispatch({type:"LOGIN_FAILURE",payload:err.response.data});
-        }
+    try {
+      const res = await api.post("/api/auth/login", { email, password });
+      const { user, token } = res.data;
+      localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("token", token);
+      dispatch({ type: "LOGIN_SUCCESS", payload: { user, token } });
+      setIsLoading(false);
+    } catch (err) {
+      const message =
+        (err.response && err.response.data && (err.response.data.error || err.response.data)) ||
+        "Unable to log in. Please try again.";
+      const text = typeof message === "string" ? message : "Login failed";
+      setIsLoading(false);
+      setError(text);
+      dispatch({ type: "LOGIN_FAILURE", payload: text });
     }
-    return {login, error, isLoading};
-}
+  };
+
+  return { login, error, isLoading };
+};

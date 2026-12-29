@@ -1,4 +1,4 @@
-FROM node:12 as build-stage
+FROM node:20-alpine
 
 WORKDIR /app/client
 

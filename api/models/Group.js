@@ -1,32 +1,42 @@
-const mongoose = require('mongoose')
+const mongoose = require("mongoose");
 
 const GroupSchema = new mongoose.Schema(
-    {
-        name:{
-            type:String,
-            required: true,
-            unique:true,
-        },
-        members:{
-            type:Array,
-            max:10,
-            default:[]
-        },
-        posts:{
-            type:Array,
-            default:[]
-        },
-        admin:{
-            type:String,
-            required:true,
-        },
-        desc:{
-            type:String,
-        }
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 80,
+      unique: true,
     },
-    {
-        timestamps:true
-    }
+    members: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+    posts: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Post",
+      },
+    ],
+    admin: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    desc: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: "",
+    },
+  },
+  {
+    timestamps: true,
+  }
 );
 
 module.exports = mongoose.model("Group", GroupSchema);
