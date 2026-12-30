@@ -1,9 +1,10 @@
+const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const User = require("../models/User");
 const Follow = require("../models/Follow");
 const Group = require("../models/Group");
 const { toPublicUser, toPrivateUser } = require("../utils/sanitizeUser");
-const { isValidObjectId, parsePagination } = require("../utils/validation");
+const { isValidObjectId, parsePagination, escapeRegex } = require("../utils/validation");
 
 const ALLOWED_UPDATE_FIELDS = [
   "username",
@@ -301,6 +302,102 @@ const getFollowStatus = async (req, res) => {
   }
 };
 
+// Get random user suggestions excluding self and already-followed users, scaled to network size
+const getSuggestions = async (req, res) => {
+  try {
+    const currentUserId = req.user.id;
+    const requestedLimit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 6));
+
+    const [totalUsers, followEdges] = await Promise.all([
+      User.countDocuments(),
+      Follow.find({ followerId: currentUserId }).select("followingId"),
+    ]);
+
+    const followingIds = followEdges.map((edge) => edge.followingId);
+    const excludedObjectIds = [
+      new mongoose.Types.ObjectId(currentUserId),
+      ...followingIds.map((id) => new mongoose.Types.ObjectId(id.toString())),
+    ];
+
+    const candidateCount = await User.countDocuments({
+      _id: { $nin: excludedObjectIds },
+    });
+
+    const sampleSize = Math.min(requestedLimit, candidateCount);
+    const suggestions =
+      sampleSize > 0
+        ? await User.aggregate([
+            { $match: { _id: { $nin: excludedObjectIds } } },
+            { $sample: { size: sampleSize } },
+            {
+              $project: {
+                _id: 1,
+                username: 1,
+                profilePicture: { $ifNull: ["$profilePicture", ""] },
+                city: { $ifNull: ["$city", ""] },
+                desc: { $ifNull: ["$desc", ""] },
+                followerCount: { $ifNull: ["$followerCount", 0] },
+              },
+            },
+          ])
+        : [];
+
+    return res.status(200).json({
+      suggestions,
+      totalUsers,
+      candidateCount,
+      followingCount: followingIds.length,
+    });
+  } catch (err) {
+    console.error("Get suggestions error:", err.message);
+    return res.status(500).json("Failed to fetch suggestions");
+  }
+};
+
+// Search users by username, city, or bio
+const searchUsers = async (req, res) => {
+  try {
+    const rawQuery = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!rawQuery) {
+      return res.status(200).json([]);
+    }
+
+    const { limit, skip } = parsePagination(req.query, 10, 30);
+    const regex = new RegExp(escapeRegex(rawQuery), "i");
+
+    const users = await User.find({
+      $or: [{ username: regex }, { city: regex }, { desc: regex }],
+    })
+      .select("_id username profilePicture coverPicture desc city from relationship followerCount followingCount createdAt")
+      .sort({ followerCount: -1, username: 1 })
+      .skip(skip)
+      .limit(limit);
+
+    let followingSet = new Set();
+    if (req.user && users.length > 0) {
+      const edges = await Follow.find({
+        followerId: req.user.id,
+        followingId: { $in: users.map((u) => u._id) },
+      }).select("followingId");
+      followingSet = new Set(edges.map((e) => e.followingId.toString()));
+    }
+
+    const payload = users.map((u) => {
+      const pub = toPublicUser(u);
+      if (req.user) {
+        pub.isFollowing = followingSet.has(u._id.toString());
+        pub.isSelf = u._id.toString() === req.user.id;
+      }
+      return pub;
+    });
+
+    return res.status(200).json(payload);
+  } catch (err) {
+    console.error("Search users error:", err.message);
+    return res.status(500).json("Failed to search users");
+  }
+};
+
 module.exports = {
   updateUser,
   deleteUser,
@@ -310,4 +407,6 @@ module.exports = {
   getFollowings,
   getFollowers,
   getFollowStatus,
+  getSuggestions,
+  searchUsers,
 };

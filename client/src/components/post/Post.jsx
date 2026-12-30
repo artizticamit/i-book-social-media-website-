@@ -1,13 +1,31 @@
 import "./post.css";
-import { MoreVert } from "@mui/icons-material";
+import {
+  MoreVert,
+  Favorite,
+  FavoriteBorder,
+  ChatBubbleOutline,
+  Bookmark,
+  BookmarkBorder,
+  EditOutlined,
+  DeleteOutline,
+  Send,
+  Groups,
+} from "@mui/icons-material";
 import React, { useState, useEffect, useRef, useContext } from "react";
 import { Link } from "react-router-dom";
 import moment from "moment";
 import { AuthContext } from "../../context/AuthContext";
 import Comments from "../comments/Comments";
-import api, { PF } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
 
-export default function Post({ post, handleDeletePost, handleUpdatePost }) {
+export default function Post({
+  post,
+  handleDeletePost,
+  handleUpdatePost,
+  defaultShowComments = false,
+  isGroupAdmin = false,
+  hideGroupBadge = false,
+}) {
   const { user: currentUser } = useContext(AuthContext);
 
   const initialLikeCount =
@@ -29,8 +47,9 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
   const [like, setLike] = useState(initialLikeCount);
   const [isLiked, setIsLiked] = useState(initialIsLiked);
   const [showMenu, setShowMenu] = useState(false);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(defaultShowComments);
   const [commentData, setCommentData] = useState("");
+  const [commentBusy, setCommentBusy] = useState(false);
   const [comments, setComments] = useState(post.comments || []);
   const [isSaved, setIsSaved] = useState(
     typeof post.isSaved === "boolean"
@@ -46,17 +65,14 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
   const [isDeleted, setIsDeleted] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
-  const postRef = useRef(null);
+  const menuRef = useRef(null);
   const author = post.author || {};
   const authorUsername = author.username || "Unknown";
-  const authorAvatar = author.profilePicture
-    ? PF + author.profilePicture
-    : PF + "person/noAvatar.png";
-  const isOwner = Boolean(
-    currentUser &&
-      post.userId &&
-      currentUser._id === (typeof post.userId === "string" ? post.userId : post.userId._id)
-  );
+  const authorAvatar = getMediaUrl(author.profilePicture, DEFAULT_AVATAR);
+  const postUserId =
+    post.userId && typeof post.userId === "object" ? post.userId._id : post.userId;
+  const isOwner = Boolean(currentUser && postUserId && currentUser._id === postUserId);
+  const canDeletePost = Boolean(isOwner || isGroupAdmin || currentUser?.isAdmin);
 
   useEffect(() => {
     setLike(initialLikeCount);
@@ -68,16 +84,21 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
   }, [post.desc]);
 
   useEffect(() => {
+    if (Array.isArray(post.comments)) {
+      setComments(post.comments);
+    }
+  }, [post._id, post.comments]);
+
+  useEffect(() => {
     const handleClickOutside = (event) => {
-      if (postRef.current && !postRef.current.contains(event.target)) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
         setShowMenu(false);
-        setShowComments(false);
       }
     };
 
-    document.addEventListener("click", handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
-      document.removeEventListener("click", handleClickOutside);
+      document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
@@ -110,8 +131,9 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
   const handleComment = async (e) => {
     if (e) e.preventDefault();
     const trimmed = commentData.trim();
-    if (!trimmed || !currentUser) return;
+    if (!trimmed || !currentUser || commentBusy) return;
 
+    setCommentBusy(true);
     try {
       const res = await api.put(`/api/posts/comment/${post._id}`, {
         comment: trimmed,
@@ -120,7 +142,26 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
       setCommentData("");
     } catch (err) {
       console.error("Failed to add comment:", err.message);
+      showTransientStatus("Could not post comment");
+    } finally {
+      setCommentBusy(false);
     }
+  };
+
+  const handleUpdateComment = async (commentId, updatedText) => {
+    const res = await api.put(`/api/posts/${post._id}/comment/${commentId}`, {
+      comment: updatedText,
+    });
+    setComments((prev) =>
+      prev.map((c) => (c._id === commentId ? { ...c, ...res.data } : c))
+    );
+    showTransientStatus("Comment edited");
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    await api.delete(`/api/posts/${post._id}/comment/${commentId}`);
+    setComments((prev) => prev.filter((c) => c._id !== commentId));
+    showTransientStatus("Comment deleted");
   };
 
   const handlePostDelete = async () => {
@@ -166,7 +207,7 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
       if (isSaved) {
         await api.post(`/api/posts/${post._id}/unsave`);
         setIsSaved(false);
-        showTransientStatus("Post unsaved");
+        showTransientStatus("Removed from saved");
       } else {
         await api.post(`/api/posts/${post._id}/save`);
         setIsSaved(true);
@@ -178,76 +219,91 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
     }
   };
 
-  const options = [];
-  if (isOwner) {
-    options.push({ value: "edit", label: "Edit" });
-    options.push({ value: "delete", label: "Delete" });
-  }
-  options.push({
-    value: isSaved ? "unsave" : "save",
-    label: isSaved ? "Unsave" : "Save",
-  });
-
-  const handleItemClick = (option) => {
-    setShowMenu(false);
-    if (option.value === "delete") {
-      handlePostDelete();
-    } else if (option.value === "edit") {
-      setIsEditing(true);
-    } else if (option.value === "save" || option.value === "unsave") {
-      handleSavePost();
-    }
-  };
-
   if (isDeleted) {
     return null;
   }
 
   return (
-    <div className="post-container">
-      <div className="post-wrapper" ref={postRef}>
+    <article className="post-container">
+      <div className="post-wrapper">
         <div className="post-top">
           <div className="post-top-left">
-            <Link
-              to={`/profile/${authorUsername}`}
-              style={{
-                textDecoration: "none",
-                color: "black",
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
+            <Link to={`/profile/${authorUsername}`} className="post-author-link">
               <img
                 src={authorAvatar}
                 alt={authorUsername}
                 className="post-profile-pic"
                 loading="lazy"
               />
-              <span className="post-username">{authorUsername}</span>
+              <div className="post-author-meta">
+                <div className="post-author-line">
+                  <span className="post-username">{authorUsername}</span>
+                  {post.group && !hideGroupBadge && (
+                    <Link
+                      to={`/group/${post.group._id}`}
+                      className="post-group-badge"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Groups sx={{ fontSize: 13 }} />
+                      <span>{post.group.name}</span>
+                    </Link>
+                  )}
+                </div>
+                <span className="post-timelapse">
+                  {moment(post.createdAt).fromNow()}
+                </span>
+              </div>
             </Link>
-            <span className="post-timelapse">
-              {moment(post.createdAt).fromNow()}
-            </span>
           </div>
-          <div
-            className="post-top-right"
-            onClick={() => setShowMenu((prev) => !prev)}
-          >
-            <MoreVert />
+
+          <div className="post-top-right" ref={menuRef}>
+            <button
+              type="button"
+              className="post-more-btn"
+              aria-label="Post options"
+              onClick={() => setShowMenu((prev) => !prev)}
+            >
+              <MoreVert fontSize="small" />
+            </button>
             {showMenu && (
               <div className="dropdown-menu">
-                {options.map((option) => (
-                  <div
-                    key={option.value}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleItemClick(option);
-                    }}
+                {isOwner && (
+                  <button
+                    type="button"
                     className="dropdown-item"
+                    onClick={() => {
+                      setShowMenu(false);
+                      setIsEditing(true);
+                    }}
                   >
-                    {option.label}
-                  </div>
-                ))}
+                    <EditOutlined fontSize="small" />
+                    <span>Edit post</span>
+                  </button>
+                )}
+                {canDeletePost && (
+                  <button
+                    type="button"
+                    className="dropdown-item danger"
+                    onClick={() => {
+                      setShowMenu(false);
+                      handlePostDelete();
+                    }}
+                  >
+                    <DeleteOutline fontSize="small" />
+                    <span>Delete post</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  onClick={() => {
+                    setShowMenu(false);
+                    handleSavePost();
+                  }}
+                >
+                  {isSaved ? <Bookmark fontSize="small" /> : <BookmarkBorder fontSize="small" />}
+                  <span>{isSaved ? "Unsave post" : "Save post"}</span>
+                </button>
               </div>
             )}
           </div>
@@ -255,97 +311,137 @@ export default function Post({ post, handleDeletePost, handleUpdatePost }) {
 
         <div className="post-center">
           {isEditing ? (
-            <form onSubmit={handleEditSubmit} style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
-              <input
-                type="text"
-                className="comment-input"
+            <form onSubmit={handleEditSubmit} className="post-edit-form">
+              <textarea
+                className="ib-textarea"
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
+                rows={3}
+                maxLength={500}
                 autoFocus
               />
-              <button type="submit" className="comment-btn-submit">
-                Save
-              </button>
-              <button
-                type="button"
-                className="comment-btn-submit"
-                onClick={() => {
-                  setIsEditing(false);
-                  setEditDesc(post.desc || "");
-                }}
-              >
-                Cancel
-              </button>
+              <div className="post-edit-actions">
+                <button type="submit" className="ib-btn ib-btn-primary ib-btn-sm">
+                  Save
+                </button>
+                <button
+                  type="button"
+                  className="ib-btn ib-btn-secondary ib-btn-sm"
+                  onClick={() => {
+                    setIsEditing(false);
+                    setEditDesc(post.desc || "");
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           ) : (
-            post.desc && <span className="post-center-text">{post.desc}</span>
+            post.desc && <p className="post-center-text">{post.desc}</p>
           )}
           {post.img && (
-            <img
-              src={PF + post.img}
-              alt={post.desc || "Post attachment"}
-              className="post-center-img"
-              loading="lazy"
-            />
+            <Link to={`/post/${post._id}`} className="post-img-link">
+              <img
+                src={getMediaUrl(post.img)}
+                alt={post.desc || "Post attachment"}
+                className="post-center-img"
+                loading="lazy"
+              />
+            </Link>
           )}
         </div>
 
-        <div className="post-bottom">
-          <div className="post-bottom-left">
-            <div className="post-likes">
-              <img
-                src="/assets/like.png"
-                alt="Like"
-                className="post-like-icon"
-                onClick={likeHandler}
-              />
-              <img
-                src="/assets/heart.png"
-                alt="Heart"
-                className="post-like-icon"
-                onClick={likeHandler}
-              />
-              <span className="post-likes-counter">
-                {like} {like === 1 ? "person likes" : "people like"} this.
-              </span>
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            {statusMessage && (
-              <span style={{ fontSize: "12px", color: "#555" }}>
-                {statusMessage}
-              </span>
-            )}
-            <div
-              className="post-bottom-right"
+        <div className="post-stats-row">
+          <span>
+            {like} {like === 1 ? "like" : "likes"}
+          </span>
+          <div className="post-stats-right">
+            {statusMessage && <span className="post-status-pill">{statusMessage}</span>}
+            <button
+              type="button"
+              className="post-comments-count-btn"
               onClick={() => setShowComments((prev) => !prev)}
             >
-              {comments.length > 0 ? `${comments.length} comments` : "comments"}
-            </div>
+              {comments.length} {comments.length === 1 ? "comment" : "comments"}
+            </button>
           </div>
+        </div>
+
+        <div className="post-actions-bar">
+          <button
+            type="button"
+            className={`post-action-btn ${isLiked ? "liked" : ""}`}
+            onClick={likeHandler}
+          >
+            {isLiked ? <Favorite fontSize="small" /> : <FavoriteBorder fontSize="small" />}
+            <span>{isLiked ? "Liked" : "Like"}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`post-action-btn ${showComments ? "active" : ""}`}
+            onClick={() => setShowComments((prev) => !prev)}
+          >
+            <ChatBubbleOutline fontSize="small" />
+            <span>Comment</span>
+          </button>
+
+          <button
+            type="button"
+            className={`post-action-btn ${isSaved ? "saved" : ""}`}
+            onClick={handleSavePost}
+          >
+            {isSaved ? <Bookmark fontSize="small" /> : <BookmarkBorder fontSize="small" />}
+            <span>{isSaved ? "Saved" : "Save"}</span>
+          </button>
         </div>
 
         {showComments && (
           <div className="comment-wrapper">
             <form className="comment-handler-container" onSubmit={handleComment}>
+              <img
+                className="commenter-profilePic"
+                src={getMediaUrl(currentUser?.profilePicture, DEFAULT_AVATAR)}
+                alt={currentUser?.username || "You"}
+              />
               <input
                 type="text"
                 className="comment-input"
-                autoFocus
                 value={commentData}
                 onChange={(e) => setCommentData(e.target.value)}
-                placeholder="Write Comment"
+                placeholder="Write a comment..."
+                maxLength={500}
+                disabled={commentBusy}
               />
-              <button type="submit" className="comment-btn-submit">
-                Post
+              <button
+                type="submit"
+                className="comment-btn-submit"
+                disabled={commentBusy || !commentData.trim()}
+                aria-label="Submit comment"
+              >
+                <Send fontSize="small" />
               </button>
             </form>
-            {comments.map((comment, idx) => (
-              <Comments comment={comment} key={comment._id || idx} />
-            ))}
+
+            {comments.length === 0 ? (
+              <div className="comment-empty">No comments yet. Be the first to comment!</div>
+            ) : (
+              <div className="comment-list">
+                {comments.map((comment, idx) => (
+                  <Comments
+                    key={comment._id || idx}
+                    comment={comment}
+                    currentUser={currentUser}
+                    isPostOwner={isOwner}
+                    onUpdate={handleUpdateComment}
+                    onDelete={handleDeleteComment}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }

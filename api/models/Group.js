@@ -33,6 +33,14 @@ const GroupSchema = new mongoose.Schema(
       maxlength: 300,
       default: "",
     },
+    profilePicture: {
+      type: String,
+      default: "",
+    },
+    coverPicture: {
+      type: String,
+      default: "",
+    },
   },
   {
     timestamps: true,

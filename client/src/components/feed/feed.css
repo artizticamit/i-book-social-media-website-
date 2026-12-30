@@ -1,26 +1,38 @@
-.feed-container
-{
-    flex: 5.5;
-    height: 96vh;
-    overflow-y: scroll;
-    scrollbar-width: none;
+.feed-container {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
-.feed-container::-webkit-scrollbar
-{
-    width: 0px;
-    transition: all 0.20s;
-}
-.feed-container::-webkit-scrollbar-track
-{
-    background-color: rgb(213, 206, 197);
-}
-.feed-container::-webkit-scrollbar-thumb
-{
-    background-color: rgb(213, 206, 197);
+.feed-wrapper {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
 }
 
-.feed-wrapper
-{
-    padding:20px;
+.feed-empty-card {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px dashed var(--border-color);
+}
+
+.feed-empty-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.feed-empty-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .feed-wrapper {
+    padding: 12px 10px 32px;
+  }
 }

@@ -1,20 +1,28 @@
 import "./savedposts.css";
 import React, { useContext, useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { BookmarkBorder } from "@mui/icons-material";
+import { CircularProgress } from "@mui/material";
 import { AuthContext } from "../../context/AuthContext";
+import { useIsMobile } from "../../hooks/useMediaQuery";
 import Topbar from "../../components/topbar/Topbar";
 import Sidebar from "../../components/sidebar/Sidebar";
 import Post from "../../components/post/Post";
 import api from "../../api";
 
 export default function SavedPosts() {
-  const [openMenu, setOpenMenu] = useState(true);
+  const isMobile = useIsMobile(960);
+  const [openMenu, setOpenMenu] = useState(!isMobile);
   const { user: currentUser } = useContext(AuthContext);
   const { userId } = useParams();
   const navigate = useNavigate();
 
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setOpenMenu(!isMobile);
+  }, [isMobile]);
 
   useEffect(() => {
     if (currentUser && userId !== currentUser._id) {
@@ -63,23 +71,34 @@ export default function SavedPosts() {
   return (
     <>
       <Topbar menu={openMenu} setmenu={setOpenMenu} />
-      <div className="savedposts-container">
-        <Sidebar open={openMenu} />
-        <div style={{ flex: 1, padding: "16px" }}>
-          <h2>Saved Posts</h2>
-          {loading && <div className="text">Loading saved posts...</div>}
-          {!loading && posts.length === 0 && (
-            <div className="text">No saved posts</div>
-          )}
-          {posts.map((post) => (
-            <Post
-              key={post._id}
-              post={post}
-              handleDeletePost={handleDeletePost}
-              handleUpdatePost={handleUpdatePost}
-            />
-          ))}
-        </div>
+      <div className="ib-layout">
+        <Sidebar open={openMenu} onClose={() => isMobile && setOpenMenu(false)} />
+        <main className="savedposts-main">
+          <div className="savedposts-inner">
+            <h1 className="savedposts-title">
+              <BookmarkBorder />
+              <span>Saved Posts</span>
+            </h1>
+            {loading && (
+              <div className="ib-empty-state">
+                <CircularProgress size={26} />
+              </div>
+            )}
+            {!loading && posts.length === 0 && (
+              <div className="savedposts-empty">
+                No saved posts yet. Bookmark any post to find it here later.
+              </div>
+            )}
+            {posts.map((post) => (
+              <Post
+                key={post._id}
+                post={post}
+                handleDeletePost={handleDeletePost}
+                handleUpdatePost={handleUpdatePost}
+              />
+            ))}
+          </div>
+        </main>
       </div>
     </>
   );

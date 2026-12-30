@@ -5,7 +5,7 @@ import React, { useState, useEffect, useContext } from "react";
 import { AuthContext } from "../../context/AuthContext";
 import api from "../../api";
 
-export default function Feed({ username }) {
+export default function Feed({ username, topSlot = null }) {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(false);
   const { user } = useContext(AuthContext);
@@ -39,7 +39,7 @@ export default function Feed({ username }) {
       setLoading(true);
       try {
         const res = username
-          ? await api.get(`/api/posts/profile/${username}`)
+          ? await api.get(`/api/posts/profile/${encodeURIComponent(username)}`)
           : await api.get(`/api/posts/timeline/${user._id}`);
 
         if (!cancelled && Array.isArray(res.data)) {
@@ -63,17 +63,23 @@ export default function Feed({ username }) {
   }, [username, user]);
 
   return (
-    <div className="feed-container">
+    <main className="feed-container">
       <div className="feed-wrapper">
         {user && (!username || user.username === username) && (
           <Share onPostCreated={handlePostCreated} />
         )}
+        {topSlot}
         {loading && posts.length === 0 && (
-          <div style={{ textAlign: "center", padding: "16px" }}>Loading posts...</div>
+          <div className="ib-empty-state">Loading posts...</div>
         )}
         {!loading && posts.length === 0 && (
-          <div style={{ textAlign: "center", padding: "16px", color: "#666" }}>
-            No posts yet.
+          <div className="feed-empty-card">
+            <p className="feed-empty-title">No posts yet</p>
+            <p className="feed-empty-sub">
+              {username
+                ? "This user hasn't shared anything yet."
+                : "Create your first post or follow suggested users to populate your feed."}
+            </p>
           </div>
         )}
         {posts.map((p) => (
@@ -85,6 +91,6 @@ export default function Feed({ username }) {
           />
         ))}
       </div>
-    </div>
+    </main>
   );
 }

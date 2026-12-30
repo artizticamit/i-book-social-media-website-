@@ -3,10 +3,13 @@ const postMethod = require("../controllers/postController");
 const { verifyToken, optionalAuth } = require("../middleware/auth");
 
 // Specific routes must come before /:id
+router.get("/search", verifyToken, postMethod.searchPosts);
 router.get("/timeline/:userId", verifyToken, postMethod.getTimeline);
 router.get("/profile/:username", optionalAuth, postMethod.getUserPosts);
 router.get("/savedposts/:userId", verifyToken, postMethod.getsavedposts);
 router.put("/comment/:postId", verifyToken, postMethod.createComment);
+router.put("/:postId/comment/:commentId", verifyToken, postMethod.updateComment);
+router.delete("/:postId/comment/:commentId", verifyToken, postMethod.deleteComment);
 
 // Create a post
 router.post("/", verifyToken, postMethod.createPostHandler);

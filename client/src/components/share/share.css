@@ -1,129 +1,119 @@
-.share-container
-{
-    width: 100%;
-    /* height: 175px; */
-    border-radius: 8px;
-    /* background-color: blue; */
-    -webkit-box-shadow: 0px 0px 29px 0px rgba(0,0,0,0.1);
-    -moz-box-shadow: 0px 0px 29px 0px rgba(0,0,0,0.1);
-    box-shadow: 0px 0px 29px 0px rgba(0,0,0,0.1);
+.share-container {
+  width: 100%;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
 }
 
-.share-wrapper
-{
+.share-wrapper {
+  padding: 14px 16px;
+}
+
+.share-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.share-profile-pic {
+  height: 42px;
+  width: 42px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.share-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 1px solid var(--border-color);
+  outline: none;
+  border-radius: var(--radius-full);
+  padding: 0 16px;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 14px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.share-input:focus {
+  border-color: var(--accent);
+  background-color: var(--bg-surface);
+}
+
+.share-hr {
+  margin: 12px 0 10px;
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.share-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.share-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.share-option:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.share-img-container {
+  margin-top: 12px;
+  position: relative;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--bg-surface-alt);
+}
+
+.share-img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+}
+
+.share-cancel-img {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .share-wrapper {
     padding: 12px;
-}
-.share-top
-{
-    display: flex;
-    align-items: center;
-}
+  }
 
-.share-profile-pic
-{
-    height: 50px;
-    width: 50px;
-    object-fit: cover;
-    border-radius: 50%;
-    margin: 10px;
-}
-.share-input
-{
-    height: 43px;
-    width: 90%;
-    border: none;
-    outline: none;
-    border-radius: 40px;
-    padding-left: 20px;
-}
-
-.share-hr
-{
-    margin-bottom: 25px;
-    margin-right: 12px;
-    margin-left: 12px;
-}
-
-.share-options
-{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-left: 15px;
-}
-
-.share-option
-{
-    display: flex;
-    align-items: center;
-    margin-right: 15px;
-    cursor: pointer;
-}
-
-.share-icon
-{
-    margin-right: 15px;
-}
-
-.emoji-icon
-{
-    background-color: rgb(17, 13, 13);
-    border-radius: 50%;
-    border: none;
-}
-
-.share-bottom
-{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.share-btn
-{
-    background-color: rgb(23, 185, 23);
-    color: #fff;
-    padding: 8px;
-    border: none;
-    border-radius: 8%;
-    cursor: pointer;
-    font-size: 20px;
-    transition: all 0.15s;
-    
-}
-
-
-.share-btn:hover
-{
-    box-shadow: 0px 5px 5px rgba(0, 0, 0, 0.263)
-    
-}
-
-.share-img-container{
-    padding: 0 20px 10px 20px;
-    position: relative;
-}
-
-.share-img{
-    width: 100%;
-    /* height: 100px; */
-    object-fit: cover;
-
-}
-
-.share-cancel-img{
-  
-    position: absolute;
-    top: 0;
-    right: 20px;
-    opacity: 0.7;
-    cursor: pointer;
-
-}
-
-@media only screen and (max-width:900px)
-{
-    .share-option-text{
-        display: none;
-    }
+  .share-btn {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
 }
