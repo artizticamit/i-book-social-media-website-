@@ -1,3 +1,40 @@
-.savedposts-container{
-    display: flex;
+.savedposts-main {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 16px 40px;
+}
+
+.savedposts-inner {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.savedposts-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.savedposts-empty {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px dashed var(--border-color);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+@media (max-width: 640px) {
+  .savedposts-main {
+    padding: 14px 10px 32px;
+  }
+
+  .savedposts-title {
+    font-size: 20px;
+  }
 }

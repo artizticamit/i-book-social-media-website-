@@ -1,37 +1,161 @@
-.main-container{
-    /* width: 100vw; */
-    /* height: 100vh; */
-    /* border: 1px solid black; */
-    overflow: hidden;
+.messages-page {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 16px;
 }
 
-.messages-container{
-    display: flex;
-    height: 80vh;
-    /* border: 1px solid red; */
-    margin: 5px 30px;
+.messages-container {
+  max-width: 1080px;
+  margin: 0 auto;
+  height: calc(100vh - var(--topbar-height) - 40px);
+  min-height: 480px;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
 
-.message-box{
-    flex:2;
-    border: 1px solid #ff0000;
-    /* overflow-y: scroll; */
-    display: flex;
-    
-    
+.friends-list-panel {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border-subtle);
+  min-height: 0;
 }
 
-.center-align{
-    align-items: center;
-    justify-content: center;
+.friends-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.message-box-text{
-    font-size: larger;
+.friends-list-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
 }
 
-.friends-list{
-    flex:1;
-    border: 1px solid red;
-    overflow-y: scroll;
+.socket-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.socket-status-chip.online {
+  background-color: var(--success-soft);
+  color: var(--success);
+}
+
+.socket-status-chip.offline {
+  background-color: var(--warning-soft);
+  color: var(--warning);
+}
+
+.socket-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.messages-sidebar-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 10px 10px 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.messages-tab-btn {
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.messages-tab-btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.messages-tab-btn.active {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.friends-list-scroll {
+  padding: 8px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.message-box-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--bg-surface-alt);
+}
+
+.message-box-panel.center-align {
+  align-items: center;
+  justify-content: center;
+}
+
+.messages-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 24px;
+}
+
+.messages-empty-title {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.messages-empty-sub {
+  margin: 0;
+  max-width: 280px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+  .messages-page {
+    padding: 8px;
+  }
+
+  .messages-container {
+    grid-template-columns: 1fr;
+    height: calc(100vh - var(--topbar-height) - 16px);
+  }
+
+  .messages-container.has-active-chat .friends-list-panel {
+    display: none;
+  }
+
+  .messages-container:not(.has-active-chat) .message-box-panel {
+    display: none;
+  }
 }

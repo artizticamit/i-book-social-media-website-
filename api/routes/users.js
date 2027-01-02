@@ -2,7 +2,9 @@ const router = require("express").Router();
 const userController = require("../controllers/userController");
 const { verifyToken, optionalAuth } = require("../middleware/auth");
 
-// Get followings ("friends") / followers (keep specific paths before /:id)
+// Specific paths must come before /:id
+router.get("/suggestions", verifyToken, userController.getSuggestions);
+router.get("/search", verifyToken, userController.searchUsers);
 router.get("/friends/:userId", optionalAuth, userController.getFollowings);
 router.get("/:userId/followings", optionalAuth, userController.getFollowings);
 router.get("/:userId/followers", optionalAuth, userController.getFollowers);

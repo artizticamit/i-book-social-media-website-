@@ -11,4 +11,8 @@ const parsePagination = (query, defaultLimit = 20, maxLimit = 50) => {
   return { page, limit, skip };
 };
 
-module.exports = { isValidObjectId, parsePagination };
+const escapeRegex = (str) => {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
+
+module.exports = { isValidObjectId, parsePagination, escapeRegex };

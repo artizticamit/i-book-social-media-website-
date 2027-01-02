@@ -6,6 +6,22 @@ export const API_BASE_URL =
 export const PF =
   process.env.REACT_APP_PUBLIC_FOLDER || `${API_BASE_URL}/images/`;
 
+export const DEFAULT_AVATAR = `${PF}person/noAvatar.png`;
+
+export function getMediaUrl(mediaPath, fallback = "") {
+  if (!mediaPath || typeof mediaPath !== "string") {
+    return fallback ? getMediaUrl(fallback) : "";
+  }
+  const trimmed = mediaPath.trim();
+  if (!trimmed) {
+    return fallback ? getMediaUrl(fallback) : "";
+  }
+  if (/^(https?:\/\/|blob:|data:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `${PF}${trimmed}`;
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
 });

@@ -1,36 +1,106 @@
-.online-friends-list
-{
-    /* margin: 15px; */
-    border: 1px solid gray;
+.friend-item-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
 }
 
-.online-friend
-{
-    display: flex;
-    align-items: center;
-    /* margin-top: 15px; */
-    padding: 10px 15px;
-    cursor: pointer;
-
+.friend-item-btn:hover {
+  background-color: var(--bg-hover);
 }
 
-.friend-profile-pic
-{
-    height: 35px;
-    width: 35px;
-    object-fit: cover;
-    border-radius: 50%;
-    margin-right: 15px;
+.friend-item-btn.active {
+  background-color: var(--accent-soft);
 }
 
-.img-highlight-green
-{
-    height: 10px;
-    width: 10px;
-    background-color: green;
-    border: 2px solid white;
-    border-radius: 50%;
-    position: relative;
-    top: 11px;
-    left: -26px;
+.friend-item-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.friend-item-pic {
+  height: 42px;
+  width: 42px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  display: block;
+}
+
+.friend-online-dot {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  border: 2px solid var(--bg-surface);
+}
+
+.friend-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.friend-item-top-row,
+.friend-item-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.friend-item-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-item-time {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.friend-item-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-item-sub.unread {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.friend-item-badge {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }

@@ -1,4 +1,5 @@
 const express = require("express");
+const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -13,7 +14,10 @@ const userRoute = require("./routes/users");
 const authRoute = require("./routes/auth");
 const postRoute = require("./routes/posts");
 const groupRoute = require("./routes/group");
+const searchRoute = require("./routes/search");
+const messageRoute = require("./routes/messages");
 const { verifyToken } = require("./middleware/auth");
+const { initSocket } = require("./socket");
 
 dotenv.config();
 
@@ -65,6 +69,8 @@ app.use("/api/user", userRoute);
 app.use("/api/auth", authRoute);
 app.use("/api/posts", postRoute);
 app.use("/api/group", groupRoute);
+app.use("/api/search", searchRoute);
+app.use("/api/messages", messageRoute);
 
 // Hardened image upload endpoint
 const ALLOWED_MIME_TYPES = {
@@ -132,16 +138,34 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 8000;
+const server = http.createServer(app);
+initSocket(server, allowedOrigins);
 
 mongoose
   .connect(process.env.MONGO_URL)
   .then(() => {
     console.log("Connected to MongoDB");
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`Server started at port: ${PORT}`);
     });
   })
   .catch((err) => {
-    console.error("Failed to connect to MongoDB:", err.message);
+    const serverErrors = err.reason?.servers
+      ? [...err.reason.servers.entries()]
+          .filter(([, desc]) => desc?.error)
+          .map(([addr, desc]) => {
+            const e = desc.error;
+            const detail = e.message || e.code || e.name;
+            return `${addr}: ${detail}`;
+          })
+          .join("; ")
+      : "";
+    const reason =
+      err.message ||
+      serverErrors ||
+      err.code ||
+      err.name ||
+      "Unknown connection error";
+    console.error("Failed to connect to MongoDB:", reason);
     process.exit(1);
   });

@@ -17,6 +17,14 @@ const CommentSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
     },
+    isEdited: {
+      type: Boolean,
+      default: false,
+    },
+    editedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -27,6 +35,12 @@ const PostSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      index: true,
+    },
+    groupId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Group",
+      default: null,
       index: true,
     },
     desc: {
@@ -54,6 +68,7 @@ const PostSchema = new mongoose.Schema(
 );
 
 PostSchema.index({ userId: 1, createdAt: -1 });
+PostSchema.index({ groupId: 1, createdAt: -1 });
 PostSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model("Post", PostSchema);

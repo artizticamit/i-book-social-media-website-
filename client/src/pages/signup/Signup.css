@@ -1,118 +1,137 @@
 .signup-container {
-    min-height: 100vh;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    padding: 20px;
-    align-items: center;
-    background: linear-gradient(112.7deg, rgb(162, 247, 241) 0.3%, rgb(199, 146, 255) 88.7%);
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+  align-items: center;
+  background: linear-gradient(125deg, #fde68a 0%, #fbcfe8 48%, #c4b5fd 100%);
+}
+
+[data-theme="dark"] .signup-container {
+  background: linear-gradient(125deg, #0f172a 0%, #1e1b4b 55%, #3b0764 100%);
+}
+
+.signup-wrapper {
+  display: flex;
+  width: 100%;
+  max-width: 1040px;
+  align-self: center;
+  min-height: 580px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.signup-left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: var(--bg-surface-alt);
+  padding: 36px;
+}
+
+.signup-heading {
+  margin: 0 0 20px;
+  font-size: 2.3rem;
+  color: var(--text-primary);
+  font-weight: 800;
+  text-align: center;
+}
+
+.signup-heading span {
+  color: var(--accent);
+}
+
+.signup-hero-image {
+  max-width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.signup-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 36px;
+}
+
+.signup-box {
+  width: 100%;
+  max-width: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.signup-avatar {
+  margin-bottom: 14px;
+  background-color: var(--accent) !important;
+}
+
+.signup-form {
+  width: 100%;
+}
+
+.signup-form .signup-button {
+  margin-top: 18px;
+  margin-bottom: 10px;
+  padding: 10px;
+  background-color: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 10px;
+  text-transform: none;
+}
+
+.signup-form .signup-button:hover {
+  background-color: var(--accent-hover);
+}
+
+.error-message {
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--danger);
+  background-color: var(--danger-soft);
+  margin-top: 10px;
+  font-size: 13.5px;
+}
+
+@media (max-width: 768px) {
+  .signup-container {
+    padding: 14px;
   }
-  
+
   .signup-wrapper {
-    display: flex;
-    width: 100%;
-    max-width: 1200px;
-    align-self: center;
-    min-height: 80vh;
-    background-color: #f9f9f9;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-    border-radius: 30px;
-    overflow: hidden;
-  }
-  
-  .signup-left {
-    flex: 1;
-    display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    background-color: #f0f0f0;
-    padding: 40px;
+    min-height: auto;
+    border-radius: 20px;
   }
-  
-  .signup-heading {
-    margin-bottom: 20px;
-    font-size: 2.6rem;
-    color: #333;
-    font-weight: 600;
-  }
-  
-  .signup-hero-image {
-    max-width: 100%;
-    height: auto;
-    border-radius: 10px;
-  }
-  
+
+  .signup-left,
   .signup-right {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    background-color: #fff;
-    padding: 40px;
-  }
-  
-  .signup-box {
     width: 100%;
-    max-width: 400px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    padding: 24px 20px;
   }
-  
-  .signup-avatar {
-    margin-bottom: 20px;
-    background-color: #f50057;
+
+  .signup-heading {
+    font-size: 1.6rem;
+    margin-bottom: 12px;
   }
-  
-  .signup-form {
-    width: 100%;
+
+  .signup-hero-image {
+    max-height: 180px;
   }
-  
-  .signup-form .signup-button {
-    margin-top: 20px;
-    margin-bottom: 10px;
-    padding: 8px;
-    background-color: blueviolet;
-    color: white;
-    font-size: 16px;
-    border-radius: 10px;
-    text-transform: none;
-    transition: transform 0.3s ease;
-  }
-  
-  .signup-form .signup-button:hover {
-    transform: scale(1.05);
-    background-color: #000;
-  }
-  
-  .error-message {
-    border: 1px solid red;
-    border-radius: 5px;
-    padding: 5px;
-    color: red;
-    background-color: #ffe0e0;
-    margin-top: 10px;
-  }
-  
-  @media (max-width: 768px) {
-    .signup-wrapper {
-      flex-direction: column;
-    }
-  
-    .signup-left,
-    .signup-right {
-      width: 100%;
-      padding: 20px;
-    }
-  
-    .signup-heading {
-      font-size: 1.5rem;
-    }
-  
-    .signup-hero-image {
-      width: 80%;
-    }
-  }
-  
+}

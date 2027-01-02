@@ -9,6 +9,8 @@ import SavedPosts from "./pages/savedposts/SavedPosts";
 import Group from "./pages/group/Group";
 import GroupMain from "./pages/groupMain/GroupMain";
 import Messages from "./pages/messages/Messages";
+import SearchResults from "./pages/search/SearchResults";
+import PostDetail from "./pages/postDetail/PostDetail";
 import { AuthContext } from "./context/AuthContext";
 
 function ProtectedRoute({ user, children }) {
@@ -39,6 +41,22 @@ function App() {
         <Route
           path="/login"
           element={user ? <Navigate to="/" replace /> : <Login />}
+        />
+        <Route
+          path="/search"
+          element={
+            <ProtectedRoute user={user}>
+              <SearchResults />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/post/:postId"
+          element={
+            <ProtectedRoute user={user}>
+              <PostDetail />
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/profile/:username"

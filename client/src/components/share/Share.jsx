@@ -1,17 +1,15 @@
 import "./share.css";
-import {
-  PermMedia,
-  Label,
-  EmojiEmotions,
-  Room,
-  Cancel,
-} from "@mui/icons-material";
-import IosShareIcon from "@mui/icons-material/IosShare";
+import { PermMedia, Cancel, Send } from "@mui/icons-material";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { AuthContext } from "../../context/AuthContext";
-import api, { PF } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
 
-export default function Share({ onPostCreated }) {
+export default function Share({
+  onPostCreated,
+  endpoint = "/api/posts",
+  placeholder,
+  fileInputId = "share-file-input",
+}) {
   const { user: currentUser } = useContext(AuthContext);
   const desc = useRef();
 
@@ -19,7 +17,6 @@ export default function Share({ onPostCreated }) {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [isCompact, setIsCompact] = useState(window.innerWidth <= 650);
 
   useEffect(() => {
     if (!file) {
@@ -32,16 +29,6 @@ export default function Share({ onPostCreated }) {
       URL.revokeObjectURL(objectUrl);
     };
   }, [file]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsCompact(window.innerWidth <= 650);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []);
 
   const submitHandle = async (e) => {
     e.preventDefault();
@@ -65,7 +52,7 @@ export default function Share({ onPostCreated }) {
         newPost.img = uploadRes.data.filename;
       }
 
-      const res = await api.post("/api/posts", newPost);
+      const res = await api.post(endpoint, newPost);
       if (desc.current) {
         desc.current.value = "";
       }
@@ -92,71 +79,66 @@ export default function Share({ onPostCreated }) {
         <div className="share-top">
           <img
             className="share-profile-pic"
-            src={
-              currentUser.profilePicture
-                ? PF + currentUser.profilePicture
-                : PF + "person/noAvatar.png"
-            }
+            src={getMediaUrl(currentUser.profilePicture, DEFAULT_AVATAR)}
             alt={currentUser.username}
           />
           <input
             type="text"
             className="share-input"
-            placeholder={`What's in your mind ${currentUser.username}?`}
+            placeholder={placeholder || `What's on your mind, ${currentUser.username}?`}
             ref={desc}
+            maxLength={500}
           />
         </div>
-        <hr className="share-hr" />
+
         {previewUrl && (
           <div className="share-img-container">
             <img className="share-img" src={previewUrl} alt="Selected preview" />
-            <Cancel
+            <button
+              type="button"
               className="share-cancel-img"
+              aria-label="Remove image"
               onClick={() => setFile(null)}
-            />
+            >
+              <Cancel fontSize="small" />
+            </button>
           </div>
         )}
-        {error && (
-          <div style={{ color: "crimson", fontSize: "13px", marginBottom: "8px" }}>
-            {error}
-          </div>
-        )}
+
+        {error && <div className="ib-error-banner">{error}</div>}
+
+        <hr className="share-hr" />
+
         <form className="share-bottom" onSubmit={submitHandle}>
-          <div className="share-options">
-            <label htmlFor="file" className="share-option">
-              <PermMedia htmlColor="tomato" className="share-icon" />
-              <span className="share-option-text">Photo</span>
-              <input
-                style={{ display: "none" }}
-                type="file"
-                id="file"
-                accept=".png,.jpeg,.jpg,.webp,.gif"
-                onChange={(e) => {
-                  const selected = e.target.files && e.target.files[0];
-                  if (selected) setFile(selected);
-                }}
-              />
-            </label>
-            <div className="share-option">
-              <Label htmlColor="blue" className="share-icon" />
-              <span className="share-option-text">Tag</span>
-            </div>
-            <div className="share-option">
-              <Room htmlColor="green" className="share-icon" />
-              <span className="share-option-text">Locations</span>
-            </div>
-            <div className="share-option">
-              <EmojiEmotions htmlColor="gold" className="share-icon emoji-icon" />
-              <span className="share-option-text">Emojis</span>
-            </div>
-          </div>
+          <label htmlFor={fileInputId} className="share-option">
+            <PermMedia htmlColor="#eb5119" fontSize="small" />
+            <span className="share-option-text">Add Photo</span>
+            <input
+              style={{ display: "none" }}
+              type="file"
+              id={fileInputId}
+              accept=".png,.jpeg,.jpg,.webp,.gif"
+              onChange={(e) => {
+                const selected = e.target.files && e.target.files[0];
+                if (selected) {
+                  if (selected.size > 5 * 1024 * 1024) {
+                    setError("Image must be 5 MB or smaller.");
+                    return;
+                  }
+                  setError("");
+                  setFile(selected);
+                }
+              }}
+            />
+          </label>
+
           <button
-            className="share-btn"
+            className="ib-btn ib-btn-primary share-btn"
             type="submit"
             disabled={isSubmitting}
-            aria-label="Share post"
           >
-            {isCompact ? <IosShareIcon fontSize="small" /> : isSubmitting ? "Posting..." : "Share"}
+            <Send sx={{ fontSize: 16 }} />
+            <span>{isSubmitting ? "Posting..." : "Post"}</span>
           </button>
         </form>
       </div>

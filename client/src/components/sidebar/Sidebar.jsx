@@ -1,25 +1,24 @@
 import "./sidebar.css";
 import {
   Home,
-  Explore,
-  Star,
-  LocalFireDepartment,
-  Group,
+  Bookmark,
+  Groups,
+  Message,
+  Person,
+  Search,
 } from "@mui/icons-material";
 import CloseFriend from "../closeFriend/CloseFriend";
 import React, { useEffect, useState, useContext } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
+import { useSocket } from "../../context/SocketContext";
 import api from "../../api";
 
-export default function Sidebar({ open = true }) {
-  const style = {
-    textDecoration: "none",
-    color: "inherit",
-  };
-
+export default function Sidebar({ open = true, onClose }) {
   const { user: currentUser } = useContext(AuthContext);
+  const { totalUnread } = useSocket();
   const [friends, setFriends] = useState([]);
+  const location = useLocation();
 
   useEffect(() => {
     let cancelled = false;
@@ -47,56 +46,115 @@ export default function Sidebar({ open = true }) {
     };
   }, [currentUser]);
 
+  const handleNavClick = () => {
+    if (typeof onClose === "function") {
+      onClose();
+    }
+  };
+
+  const isActive = (path) => location.pathname === path;
+
   return (
-    <div
-      className="sidebar-container"
-      style={{ transform: open ? "translateX(0%)" : "translateX(-100%)" }}
-    >
-      <div className="sidebarWrapper">
-        <ul className="sidebar-list">
-          <li className="sidebar-list-item">
-            <Link style={style} to="/" className="sidebar-list-item-link">
+    <>
+      {open && (
+        <div
+          className="sidebar-mobile-backdrop"
+          onClick={handleNavClick}
+          aria-hidden="true"
+        />
+      )}
+      <aside className={`sidebar-container ${open ? "is-open" : "is-closed"}`}>
+        <div className="sidebarWrapper">
+          <nav className="sidebar-list" aria-label="Main navigation">
+            <Link
+              to="/"
+              onClick={handleNavClick}
+              className={`sidebar-list-item ${isActive("/") ? "active" : ""}`}
+            >
               <Home className="sidebar-list-icon" />
               <span className="sidebar-list-item-text">Home</span>
             </Link>
-          </li>
-          <li className="sidebar-list-item">
-            <Explore className="sidebar-list-icon" />
-            <span className="sidebar-list-item-text">Explore</span>
-          </li>
-          <li className="sidebar-list-item">
-            <Star className="sidebar-list-icon" />
-            <span className="sidebar-list-item-text">Popular</span>
-          </li>
-          <li className="sidebar-list-item">
-            <LocalFireDepartment className="sidebar-list-icon" />
-            <span className="sidebar-list-item-text">Hot Posts</span>
-          </li>
-          {currentUser && (
-            <li className="sidebar-list-item">
+
+            <Link
+              to="/search"
+              onClick={handleNavClick}
+              className={`sidebar-list-item ${isActive("/search") ? "active" : ""}`}
+            >
+              <Search className="sidebar-list-icon" />
+              <span className="sidebar-list-item-text">Search</span>
+            </Link>
+
+            {currentUser && (
               <Link
-                className="sidebar-list-item-link"
-                to={`/savedposts/${currentUser._id}`}
+                to={`/profile/${currentUser.username}`}
+                onClick={handleNavClick}
+                className={`sidebar-list-item ${
+                  isActive(`/profile/${currentUser.username}`) ? "active" : ""
+                }`}
               >
-                <LocalFireDepartment className="sidebar-list-icon" />
+                <Person className="sidebar-list-icon" />
+                <span className="sidebar-list-item-text">Profile</span>
+              </Link>
+            )}
+
+            {currentUser && (
+              <Link
+                to={`/savedposts/${currentUser._id}`}
+                onClick={handleNavClick}
+                className={`sidebar-list-item ${
+                  location.pathname.toLowerCase().startsWith("/savedposts") ? "active" : ""
+                }`}
+              >
+                <Bookmark className="sidebar-list-icon" />
                 <span className="sidebar-list-item-text">Saved Posts</span>
               </Link>
-            </li>
-          )}
-          <li className="sidebar-list-item">
-            <Link to="/group" className="sidebar-list-item-link">
-              <Group className="sidebar-list-icon" />
-              <span className="sidebar-list-item-text">Group</span>
+            )}
+
+            <Link
+              to="/group"
+              onClick={handleNavClick}
+              className={`sidebar-list-item ${
+                location.pathname.startsWith("/group") ? "active" : ""
+              }`}
+            >
+              <Groups className="sidebar-list-icon" />
+              <span className="sidebar-list-item-text">Groups</span>
             </Link>
-          </li>
-        </ul>
-        <hr className="sidebar-hr" />
-        <ul className="sidebar-friend-list">
-          {friends.map((u) => (
-            <CloseFriend key={u._id} user={u} />
-          ))}
-        </ul>
-      </div>
-    </div>
+
+            <Link
+              to="/messages"
+              onClick={handleNavClick}
+              className={`sidebar-list-item ${isActive("/messages") ? "active" : ""}`}
+            >
+              <Message className="sidebar-list-icon" />
+              <span className="sidebar-list-item-text">Messages</span>
+              {totalUnread > 0 && (
+                <span className="sidebar-unread-pill">
+                  {totalUnread > 99 ? "99+" : totalUnread}
+                </span>
+              )}
+            </Link>
+          </nav>
+
+          <hr className="sidebar-hr" />
+
+          <div className="sidebar-section-heading">
+            Friends ({friends.length})
+          </div>
+
+          {friends.length === 0 ? (
+            <div className="sidebar-empty-friends">
+              Follow users to see them here.
+            </div>
+          ) : (
+            <ul className="sidebar-friend-list">
+              {friends.map((u) => (
+                <CloseFriend key={u._id} user={u} onNavigate={handleNavClick} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+    </>
   );
 }

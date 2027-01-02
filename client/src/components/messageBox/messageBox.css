@@ -1,78 +1,273 @@
-.messagebox-container{
-    display: flex;
-    height: 100%;
-    width: 100%;
-    /* border: 1px solid black; */
-    flex-direction: column;
-    justify-content: space-between;
+.messagebox-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
 }
 
-.show-user{
-    border: 1px solid black;
-    height: 70px;
-    /* width: 100%; */
-    /* position: ; */
-    display: flex;
-    justify-content: space-between;
-    padding: 0px 5px;
-    align-items: center;
-}
-.user{
-    /* flex:1; */
-    overflow: hidden;
-
-}
-.close-btn-message-box{
-    /* flex:1; */
-    /* right: 0; */
-    overflow: hidden;
-
-}
-.chatting-box{
-    height: 100%;
-    overflow-y: scroll;
-    display: flex;
-    /* justify-content: space-between; */
-    /* align-items: flex-start; */
-    flex-direction: column;
+.show-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
-.message-input{
-    /* border: 1px solid black; */
-    height: 70px;
-    /* width: 100px; */
-    display: flex;
-    /* padding: 10px 10px; */
-}
-.message-input-text-box{
-    height: 89%;
-    width: 100%;
-    outline: none;
-    border-radius: 20px;
-    font-size: 20px;
-    margin-right: 10px;
-    /* display: block; */
+.show-user-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-.message-input-send-btn{
-    font-size: 20px;
-    width:100px;
-    border-radius: 20px;
-    cursor: pointer;
+.show-user-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text-primary);
+  min-width: 0;
 }
 
-.chatting-box-left{
-    width: 400px;
-    height: 100px;
-    border: 1px solid black;
-    flex: 1;
-    align-self: start;
+.show-user-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
 }
 
-.chatting-box-right{
-    width: 400px;
-    height: 100px;
-    border: 1px solid black;
-    flex: 1;
-    align-self: end;
+.show-user-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border-color);
+  display: block;
+}
+
+.show-user-online-dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  border: 2px solid var(--bg-surface);
+}
+
+.show-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.show-user-name {
+  font-weight: 700;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.show-user-status {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.show-user-status.online {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.chatting-box {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 6px;
+}
+
+.chat-load-more {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.chat-center-state {
+  margin: auto;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+  padding: 24px;
+}
+
+.chat-messages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-row.mine {
+  justify-content: flex-end;
+}
+
+.chat-row.theirs {
+  justify-content: flex-start;
+}
+
+.chat-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.chat-row.mine:hover .chat-delete-btn,
+.chat-delete-btn:focus {
+  opacity: 1;
+}
+
+.chat-delete-btn:hover {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+.chat-bubble {
+  max-width: min(74%, 460px);
+  padding: 9px 13px 7px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  word-break: break-word;
+}
+
+.chat-bubble.mine {
+  background-color: var(--accent);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-bubble.theirs {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-bottom-left-radius: 4px;
+}
+
+.chat-bubble-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.42;
+  white-space: pre-wrap;
+}
+
+.chat-bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 10.5px;
+  opacity: 0.78;
+}
+
+.chat-receipt.read {
+  color: #dbeafe;
+  opacity: 1;
+}
+
+.typing-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 14px;
+}
+
+.typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  animation: chatTypingBounce 1.2s infinite ease-in-out;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes chatTypingBounce {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.chat-error-bar {
+  padding: 7px 14px;
+  background-color: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.message-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.message-input-text-box {
+  border-radius: var(--radius-full);
+}
+
+.message-send-btn {
+  border-radius: var(--radius-full);
+  padding: 9px 16px;
+}
+
+@media (max-width: 640px) {
+  .chat-bubble {
+    max-width: 84%;
+  }
+
+  .chat-delete-btn {
+    opacity: 0.65;
+  }
+
+  .message-send-label {
+    display: none;
+  }
+
+  .message-send-btn {
+    padding: 9px;
+  }
 }
