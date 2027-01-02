@@ -8,6 +8,9 @@ router.post("/register", auth.handleRegister);
 // Login
 router.post("/login", auth.handleLogin);
 
+// Google OAuth Sign-In
+router.post("/google", auth.handleGoogleLogin);
+
 // Get current authenticated user
 router.get("/me", verifyToken, auth.getCurrentUser);
 

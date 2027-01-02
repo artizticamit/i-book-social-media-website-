@@ -12,6 +12,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { Link as RouterLink } from "react-router-dom";
 import { useSignup } from "../../hooks/useSignup";
 import { useThemeMode } from "../../context/ThemeContext";
+import GoogleSignInButton from "../../components/googleSignIn/GoogleSignInButton";
 import "./Signup.css";
 
 function Copyright() {
@@ -120,7 +121,8 @@ export default function SignUp() {
                 )}
               </Button>
               {error && <div className="error-message">{error}</div>}
-              <Grid container sx={{ mt: 1 }}>
+              <GoogleSignInButton text="signup_with" />
+              <Grid container sx={{ mt: 2 }}>
                 <Grid item>
                   <Link component={RouterLink} to="/login" variant="body2">
                     {"Already have an account? Login"}

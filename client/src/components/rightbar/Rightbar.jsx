@@ -12,7 +12,7 @@ import {
   Message,
 } from "@mui/icons-material";
 import { AuthContext } from "../../context/AuthContext";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 const RELATIONSHIP_LABELS = {
   1: "Single",
@@ -97,6 +97,8 @@ export function SuggestionsStrip() {
                 src={getMediaUrl(u.profilePicture, DEFAULT_AVATAR)}
                 alt={u.username}
                 className="mobile-suggestion-avatar"
+                referrerPolicy="no-referrer"
+                onError={handleAvatarError}
               />
               <span className="mobile-suggestion-name">{u.username}</span>
             </Link>
@@ -305,6 +307,8 @@ export default function Rightbar({ user, username }) {
                   src={getMediaUrl(friend.profilePicture, DEFAULT_AVATAR)}
                   alt={friend.username}
                   className="friend-profile-pic"
+                  referrerPolicy="no-referrer"
+                  onError={handleAvatarError}
                 />
                 <span className="rightbar-user-name">{friend.username}</span>
               </Link>
@@ -357,6 +361,8 @@ export default function Rightbar({ user, username }) {
                     src={getMediaUrl(u.profilePicture, DEFAULT_AVATAR)}
                     alt={u.username}
                     className="friend-profile-pic"
+                    referrerPolicy="no-referrer"
+                    onError={handleAvatarError}
                   />
                   <div className="rightbar-suggestion-meta">
                     <span className="rightbar-user-name">{u.username}</span>
@@ -488,6 +494,8 @@ export default function Rightbar({ user, username }) {
                   src={getMediaUrl(friend.profilePicture, DEFAULT_AVATAR)}
                   alt={friend.username}
                   className="rightbar-following-img"
+                  referrerPolicy="no-referrer"
+                  onError={handleAvatarError}
                 />
                 <span className="rightbar-following-name">{friend.username}</span>
               </Link>

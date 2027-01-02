@@ -8,6 +8,14 @@ export const PF =
 
 export const DEFAULT_AVATAR = `${PF}person/noAvatar.png`;
 
+export function handleAvatarError(event) {
+  const img = event.currentTarget;
+  if (img && img.src !== DEFAULT_AVATAR) {
+    img.onerror = null;
+    img.src = DEFAULT_AVATAR;
+  }
+}
+
 export function getMediaUrl(mediaPath, fallback = "") {
   if (!mediaPath || typeof mediaPath !== "string") {
     return fallback ? getMediaUrl(fallback) : "";

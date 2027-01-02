@@ -1,6 +1,6 @@
 import "./onlineUsers.css";
 import React from "react";
-import { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 export default function OnlineUsers({
   user,
@@ -28,6 +28,8 @@ export default function OnlineUsers({
           src={getMediaUrl(user.profilePicture, DEFAULT_AVATAR)}
           alt={user.username}
           className="friend-item-pic"
+          referrerPolicy="no-referrer"
+          onError={handleAvatarError}
         />
         {isOnline && <span className="friend-online-dot" title="Online" />}
       </div>

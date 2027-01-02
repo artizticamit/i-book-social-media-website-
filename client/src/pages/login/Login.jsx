@@ -15,6 +15,7 @@ import { Link as RouterLink } from "react-router-dom";
 import { loginCall } from "../../apiCalls";
 import { AuthContext } from "../../context/AuthContext";
 import { useThemeMode } from "../../context/ThemeContext";
+import GoogleSignInButton from "../../components/googleSignIn/GoogleSignInButton";
 import "./Login.css";
 
 function Copyright(props) {
@@ -125,7 +126,8 @@ export default function Login() {
                 )}
               </Button>
               {error && <div className="error">{error}</div>}
-              <Grid container sx={{ mt: 1 }}>
+              <GoogleSignInButton text="signin_with" />
+              <Grid container sx={{ mt: 2 }}>
                 <Grid item>
                   <Link component={RouterLink} to="/signup" variant="body2">
                     {"Don't have an account? Sign Up"}
