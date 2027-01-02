@@ -22,6 +22,7 @@ const toPrivateUser = (user) => {
   return {
     ...toPublicUser(doc),
     email: doc.email,
+    authProvider: doc.authProvider || "local",
     isAdmin: Boolean(doc.isAdmin),
     savedPosts: Array.isArray(doc.savedPosts) ? doc.savedPosts.map((id) => id.toString()) : [],
     groups: Array.isArray(doc.groups) ? doc.groups.map((id) => id.toString()) : [],

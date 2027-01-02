@@ -1,0 +1,49 @@
+.google-signin-section {
+  width: 100%;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.google-signin-divider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.google-signin-divider::before,
+.google-signin-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--border-color);
+}
+
+.google-signin-btn-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.google-signin-btn-wrap.is-busy {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.google-signin-error {
+  width: 100%;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--danger);
+  background-color: var(--danger-soft);
+  font-size: 13px;
+  text-align: center;
+}

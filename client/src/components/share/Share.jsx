@@ -2,7 +2,7 @@ import "./share.css";
 import { PermMedia, Cancel, Send } from "@mui/icons-material";
 import React, { useState, useEffect, useContext, useRef } from "react";
 import { AuthContext } from "../../context/AuthContext";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 export default function Share({
   onPostCreated,
@@ -81,6 +81,8 @@ export default function Share({
             className="share-profile-pic"
             src={getMediaUrl(currentUser.profilePicture, DEFAULT_AVATAR)}
             alt={currentUser.username}
+            referrerPolicy="no-referrer"
+            onError={handleAvatarError}
           />
           <input
             type="text"

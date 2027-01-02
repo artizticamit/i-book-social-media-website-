@@ -1,5 +1,34 @@
 const mongoose = require("mongoose");
 
+const ReplySchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    username: {
+      type: String,
+      required: true,
+    },
+    reply: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
+    isEdited: {
+      type: Boolean,
+      default: false,
+    },
+    editedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  { timestamps: true }
+);
+
 const CommentSchema = new mongoose.Schema(
   {
     userId: {
@@ -24,6 +53,10 @@ const CommentSchema = new mongoose.Schema(
     editedAt: {
       type: Date,
       default: null,
+    },
+    replies: {
+      type: [ReplySchema],
+      default: [],
     },
   },
   { timestamps: true }

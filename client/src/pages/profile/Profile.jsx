@@ -13,7 +13,7 @@ import { CircularProgress } from "@mui/material";
 import { PhotoCamera, EditOutlined, Close } from "@mui/icons-material";
 import { AuthContext } from "../../context/AuthContext";
 import { useIsMobile } from "../../hooks/useMediaQuery";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 export default function Profile() {
   const isMobile = useIsMobile(960);
@@ -243,6 +243,8 @@ export default function Profile() {
                         src={getMediaUrl(user.profilePicture, DEFAULT_AVATAR)}
                         alt={user.username}
                         className="profile-user-img"
+                        referrerPolicy="no-referrer"
+                        onError={handleAvatarError}
                       />
                       {isOwnProfile && (
                         <>

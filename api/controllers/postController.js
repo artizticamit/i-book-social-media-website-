@@ -4,30 +4,62 @@ const Follow = require("../models/Follow");
 const Group = require("../models/Group");
 const { isValidObjectId, parsePagination, escapeRegex } = require("../utils/validation");
 
-const enrichPosts = async (posts, viewerId) => {
-  if (!posts.length) return [];
+const INITIAL_COMMENTS_LIMIT = 5;
+const INITIAL_REPLIES_LIMIT = 2;
 
-  const userIds = new Set();
-  const groupIds = new Set();
-  for (const post of posts) {
-    if (post.userId) userIds.add(post.userId.toString());
-    if (post.groupId) groupIds.add(post.groupId.toString());
-    if (Array.isArray(post.comments)) {
-      for (const comment of post.comments) {
-        if (comment.userId) userIds.add(comment.userId.toString());
-      }
-    }
-  }
+const getOrderedComments = (commentsArr) => {
+  if (!Array.isArray(commentsArr)) return [];
+  // Newest-first so newly added comments sit right below the input and scrolling loads older ones
+  return [...commentsArr].sort((a, b) => {
+    const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return tB - tA;
+  });
+};
 
-  const [users, groups, viewer] = await Promise.all([
-    User.find({ _id: { $in: Array.from(userIds) } }).select("_id username profilePicture"),
-    groupIds.size > 0
-      ? Group.find({ _id: { $in: Array.from(groupIds) } }).select("_id name")
-      : Promise.resolve([]),
-    viewerId ? User.findById(viewerId).select("savedPosts") : Promise.resolve(null),
-  ]);
+const formatReply = (replyDoc, userMap) => {
+  const doc = replyDoc._doc ? replyDoc._doc : replyDoc;
+  const author = doc.userId ? userMap.get(doc.userId.toString()) : null;
+  return {
+    _id: doc._id,
+    userId: doc.userId,
+    username: author ? author.username : doc.username,
+    profilePicture: author ? author.profilePicture : "",
+    reply: doc.reply,
+    isEdited: Boolean(doc.isEdited),
+    editedAt: doc.editedAt || null,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+};
 
+const formatComment = (commentDoc, userMap, replyLimit = INITIAL_REPLIES_LIMIT) => {
+  const doc = commentDoc._doc ? commentDoc._doc : commentDoc;
+  const commenter = doc.userId ? userMap.get(doc.userId.toString()) : null;
+  const allReplies = Array.isArray(doc.replies) ? doc.replies : [];
+  const slice = replyLimit > 0 ? allReplies.slice(0, replyLimit) : [];
+  return {
+    _id: doc._id,
+    userId: doc.userId,
+    username: commenter ? commenter.username : doc.username,
+    profilePicture: commenter ? commenter.profilePicture : "",
+    comment: doc.comment,
+    isEdited: Boolean(doc.isEdited),
+    editedAt: doc.editedAt || null,
+    replies: slice.map((r) => formatReply(r, userMap)),
+    replyCount: allReplies.length,
+    hasMoreReplies: allReplies.length > slice.length,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+};
+
+const loadUserMapForIds = async (userIds) => {
   const userMap = new Map();
+  if (!userIds || userIds.size === 0) return userMap;
+  const users = await User.find({ _id: { $in: Array.from(userIds) } }).select(
+    "_id username profilePicture"
+  );
   for (const user of users) {
     userMap.set(user._id.toString(), {
       _id: user._id,
@@ -35,6 +67,45 @@ const enrichPosts = async (posts, viewerId) => {
       profilePicture: user.profilePicture || "",
     });
   }
+  return userMap;
+};
+
+const enrichPosts = async (posts, viewerId) => {
+  if (!posts.length) return [];
+
+  const userIds = new Set();
+  const groupIds = new Set();
+  const previewCommentsByPost = new Map();
+
+  for (const post of posts) {
+    if (post.userId) userIds.add(post.userId.toString());
+    if (post.groupId) groupIds.add(post.groupId.toString());
+
+    const ordered = getOrderedComments(post.comments);
+    const previewComments = ordered.slice(0, INITIAL_COMMENTS_LIMIT);
+    previewCommentsByPost.set(post._id.toString(), {
+      total: ordered.length,
+      preview: previewComments,
+    });
+
+    for (const comment of previewComments) {
+      if (comment.userId) userIds.add(comment.userId.toString());
+      const replies = Array.isArray(comment.replies)
+        ? comment.replies.slice(0, INITIAL_REPLIES_LIMIT)
+        : [];
+      for (const reply of replies) {
+        if (reply.userId) userIds.add(reply.userId.toString());
+      }
+    }
+  }
+
+  const [userMap, groups, viewer] = await Promise.all([
+    loadUserMapForIds(userIds),
+    groupIds.size > 0
+      ? Group.find({ _id: { $in: Array.from(groupIds) } }).select("_id name")
+      : Promise.resolve([]),
+    viewerId ? User.findById(viewerId).select("savedPosts") : Promise.resolve(null),
+  ]);
 
   const groupMap = new Map();
   for (const group of groups) {
@@ -54,24 +125,13 @@ const enrichPosts = async (posts, viewerId) => {
     const doc = post._doc ? post._doc : post;
     const author = userMap.get(doc.userId.toString()) || null;
     const likes = Array.isArray(doc.likes) ? doc.likes.map((id) => id.toString()) : [];
-    const comments = Array.isArray(doc.comments)
-      ? doc.comments.map((c) => {
-          const commentDoc = c._doc ? c._doc : c;
-          const commenter = commentDoc.userId ? userMap.get(commentDoc.userId.toString()) : null;
-          return {
-            _id: commentDoc._id,
-            userId: commentDoc.userId,
-            username: commenter ? commenter.username : commentDoc.username,
-            profilePicture: commenter ? commenter.profilePicture : "",
-            comment: commentDoc.comment,
-            isEdited: Boolean(commentDoc.isEdited),
-            editedAt: commentDoc.editedAt || null,
-            createdAt: commentDoc.createdAt,
-            updatedAt: commentDoc.updatedAt,
-          };
-        })
-      : [];
-
+    const commentMeta = previewCommentsByPost.get(doc._id.toString()) || {
+      total: 0,
+      preview: [],
+    };
+    const comments = commentMeta.preview.map((c) =>
+      formatComment(c, userMap, INITIAL_REPLIES_LIMIT)
+    );
     const groupInfo = doc.groupId ? groupMap.get(doc.groupId.toString()) || null : null;
 
     return {
@@ -87,6 +147,8 @@ const enrichPosts = async (posts, viewerId) => {
       isLiked: viewerId ? likes.includes(viewerId.toString()) : false,
       isSaved: viewerId ? savedSet.has(doc._id.toString()) : false,
       comments,
+      commentCount: commentMeta.total,
+      hasMoreComments: commentMeta.total > comments.length,
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
     };
@@ -341,12 +403,266 @@ const createComment = async (req, res) => {
       comment: created.comment,
       isEdited: false,
       editedAt: null,
+      replies: [],
+      replyCount: 0,
+      hasMoreReplies: false,
       createdAt: created.createdAt,
       updatedAt: created.updatedAt,
     });
   } catch (err) {
     console.error("Create comment error:", err.message);
     return res.status(500).json("Failed to add comment");
+  }
+};
+
+// Get paginated comments for a post (newest first, each with up to 2 preview replies)
+const getComments = async (req, res) => {
+  try {
+    const { postId } = req.params;
+    if (!isValidObjectId(postId)) {
+      return res.status(400).json("Invalid post ID");
+    }
+
+    const post = await Post.findById(postId).select("comments");
+    if (!post) {
+      return res.status(404).json("Post not found");
+    }
+
+    const skip = Math.max(0, parseInt(req.query.skip, 10) || 0);
+    const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || INITIAL_COMMENTS_LIMIT));
+
+    const ordered = getOrderedComments(post.comments);
+    const page = ordered.slice(skip, skip + limit);
+
+    const userIds = new Set();
+    for (const comment of page) {
+      if (comment.userId) userIds.add(comment.userId.toString());
+      const replies = Array.isArray(comment.replies)
+        ? comment.replies.slice(0, INITIAL_REPLIES_LIMIT)
+        : [];
+      for (const reply of replies) {
+        if (reply.userId) userIds.add(reply.userId.toString());
+      }
+    }
+
+    const userMap = await loadUserMapForIds(userIds);
+    const comments = page.map((c) => formatComment(c, userMap, INITIAL_REPLIES_LIMIT));
+
+    return res.status(200).json({
+      comments,
+      totalComments: ordered.length,
+      hasMore: skip + page.length < ordered.length,
+    });
+  } catch (err) {
+    console.error("Get comments error:", err.message);
+    return res.status(500).json("Failed to load comments");
+  }
+};
+
+// Get paginated replies for a comment (oldest first)
+const getReplies = async (req, res) => {
+  try {
+    const { postId, commentId } = req.params;
+    if (!isValidObjectId(postId) || !isValidObjectId(commentId)) {
+      return res.status(400).json("Invalid post or comment ID");
+    }
+
+    const post = await Post.findById(postId).select("comments");
+    if (!post) {
+      return res.status(404).json("Post not found");
+    }
+
+    const comment = post.comments.id(commentId);
+    if (!comment) {
+      return res.status(404).json("Comment not found");
+    }
+
+    const skip = Math.max(0, parseInt(req.query.skip, 10) || 0);
+    const limit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 3));
+
+    const allReplies = Array.isArray(comment.replies) ? comment.replies : [];
+    const page = allReplies.slice(skip, skip + limit);
+
+    const userIds = new Set();
+    for (const r of page) {
+      if (r.userId) userIds.add(r.userId.toString());
+    }
+    const userMap = await loadUserMapForIds(userIds);
+
+    return res.status(200).json({
+      replies: page.map((r) => formatReply(r, userMap)),
+      totalReplies: allReplies.length,
+      hasMore: skip + page.length < allReplies.length,
+    });
+  } catch (err) {
+    console.error("Get replies error:", err.message);
+    return res.status(500).json("Failed to load replies");
+  }
+};
+
+// Add a reply to a comment
+const createReply = async (req, res) => {
+  try {
+    const { postId, commentId } = req.params;
+    if (!isValidObjectId(postId) || !isValidObjectId(commentId)) {
+      return res.status(400).json("Invalid post or comment ID");
+    }
+
+    const replyText = typeof req.body.reply === "string" ? req.body.reply.trim() : "";
+    if (!replyText) {
+      return res.status(400).json("Reply cannot be empty");
+    }
+    if (replyText.length > 500) {
+      return res.status(400).json("Reply must be 500 characters or fewer");
+    }
+
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json("Post not found");
+    }
+
+    const target = post.comments.id(commentId);
+    if (!target) {
+      return res.status(404).json("Comment not found");
+    }
+
+    target.replies.push({
+      userId: req.user._id,
+      username: req.user.username,
+      reply: replyText,
+    });
+    await post.save();
+
+    const created = target.replies[target.replies.length - 1];
+    return res.status(201).json({
+      reply: {
+        _id: created._id,
+        userId: created.userId,
+        username: req.user.username,
+        profilePicture: req.user.profilePicture || "",
+        reply: created.reply,
+        isEdited: false,
+        editedAt: null,
+        createdAt: created.createdAt,
+        updatedAt: created.updatedAt,
+      },
+      replyCount: target.replies.length,
+    });
+  } catch (err) {
+    console.error("Create reply error:", err.message);
+    return res.status(500).json("Failed to add reply");
+  }
+};
+
+// Edit a reply (reply author or admin)
+const updateReply = async (req, res) => {
+  try {
+    const { postId, commentId, replyId } = req.params;
+    if (
+      !isValidObjectId(postId) ||
+      !isValidObjectId(commentId) ||
+      !isValidObjectId(replyId)
+    ) {
+      return res.status(400).json("Invalid ID");
+    }
+
+    const replyText = typeof req.body.reply === "string" ? req.body.reply.trim() : "";
+    if (!replyText) {
+      return res.status(400).json("Reply cannot be empty");
+    }
+    if (replyText.length > 500) {
+      return res.status(400).json("Reply must be 500 characters or fewer");
+    }
+
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json("Post not found");
+    }
+
+    const comment = post.comments.id(commentId);
+    if (!comment) {
+      return res.status(404).json("Comment not found");
+    }
+
+    const target = comment.replies.id(replyId);
+    if (!target) {
+      return res.status(404).json("Reply not found");
+    }
+
+    if (target.userId.toString() !== req.user.id && !req.user.isAdmin) {
+      return res.status(403).json("You can only edit your own reply");
+    }
+
+    if (target.reply !== replyText) {
+      target.reply = replyText;
+      target.isEdited = true;
+      target.editedAt = new Date();
+      await post.save();
+    }
+
+    const author = await User.findById(target.userId).select("_id username profilePicture");
+    return res.status(200).json({
+      _id: target._id,
+      userId: target.userId,
+      username: author ? author.username : target.username,
+      profilePicture: author ? author.profilePicture || "" : "",
+      reply: target.reply,
+      isEdited: Boolean(target.isEdited),
+      editedAt: target.editedAt || null,
+      createdAt: target.createdAt,
+      updatedAt: target.updatedAt,
+    });
+  } catch (err) {
+    console.error("Update reply error:", err.message);
+    return res.status(500).json("Failed to update reply");
+  }
+};
+
+// Delete a reply (reply author, comment author, post owner, or admin)
+const deleteReply = async (req, res) => {
+  try {
+    const { postId, commentId, replyId } = req.params;
+    if (
+      !isValidObjectId(postId) ||
+      !isValidObjectId(commentId) ||
+      !isValidObjectId(replyId)
+    ) {
+      return res.status(400).json("Invalid ID");
+    }
+
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json("Post not found");
+    }
+
+    const comment = post.comments.id(commentId);
+    if (!comment) {
+      return res.status(404).json("Comment not found");
+    }
+
+    const target = comment.replies.id(replyId);
+    if (!target) {
+      return res.status(404).json("Reply not found");
+    }
+
+    const isReplyAuthor = target.userId.toString() === req.user.id;
+    const isCommentAuthor = comment.userId.toString() === req.user.id;
+    const isPostOwner = post.userId.toString() === req.user.id;
+    if (!isReplyAuthor && !isCommentAuthor && !isPostOwner && !req.user.isAdmin) {
+      return res.status(403).json("You do not have permission to delete this reply");
+    }
+
+    comment.replies.pull(target._id);
+    await post.save();
+
+    return res.status(200).json({
+      message: "Reply deleted",
+      replyId,
+      replyCount: comment.replies.length,
+    });
+  } catch (err) {
+    console.error("Delete reply error:", err.message);
+    return res.status(500).json("Failed to delete reply");
   }
 };
 
@@ -445,7 +761,7 @@ const deleteComment = async (req, res) => {
     post.comments.pull(target._id);
     await post.save();
 
-    return res.status(200).json({ message: "Comment deleted", commentId });
+    return res.status(200).json({ message: "Comment deleted", commentId, totalComments: post.comments.length });
   } catch (err) {
     console.error("Delete comment error:", err.message);
     return res.status(500).json("Failed to delete comment");
@@ -581,8 +897,13 @@ module.exports = {
   getTimeline,
   getUserPosts,
   createComment,
+  getComments,
   updateComment,
   deleteComment,
+  getReplies,
+  createReply,
+  updateReply,
+  deleteReply,
   searchPosts,
   savePost,
   unsavePost,

@@ -8,7 +8,7 @@ import Post from "../../components/post/Post";
 import GroupCard from "../../components/groupCard/GroupCard";
 import { AuthContext } from "../../context/AuthContext";
 import { useIsMobile } from "../../hooks/useMediaQuery";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 export default function SearchResults() {
   const isMobile = useIsMobile(960);
@@ -192,6 +192,8 @@ export default function SearchResults() {
                             src={getMediaUrl(u.profilePicture, DEFAULT_AVATAR)}
                             alt={u.username}
                             className="search-user-avatar"
+                            referrerPolicy="no-referrer"
+                            onError={handleAvatarError}
                           />
                           <div className="search-user-info">
                             <div className="search-user-name">{u.username}</div>

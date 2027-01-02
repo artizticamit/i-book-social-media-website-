@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import moment from "moment";
 import { AuthContext } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 function MessageBox({ conversation, onClose, onActivity }) {
   const { user: currentUser } = useContext(AuthContext);
@@ -296,6 +296,8 @@ function MessageBox({ conversation, onClose, onActivity }) {
                 src={getMediaUrl(peer.profilePicture, DEFAULT_AVATAR)}
                 alt={peer.username}
                 className="show-user-avatar"
+                referrerPolicy="no-referrer"
+                onError={handleAvatarError}
               />
               {peerOnline && <span className="show-user-online-dot" />}
             </div>

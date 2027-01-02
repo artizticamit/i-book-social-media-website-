@@ -8,8 +8,13 @@ router.get("/timeline/:userId", verifyToken, postMethod.getTimeline);
 router.get("/profile/:username", optionalAuth, postMethod.getUserPosts);
 router.get("/savedposts/:userId", verifyToken, postMethod.getsavedposts);
 router.put("/comment/:postId", verifyToken, postMethod.createComment);
+router.get("/:postId/comments", optionalAuth, postMethod.getComments);
 router.put("/:postId/comment/:commentId", verifyToken, postMethod.updateComment);
 router.delete("/:postId/comment/:commentId", verifyToken, postMethod.deleteComment);
+router.get("/:postId/comment/:commentId/replies", optionalAuth, postMethod.getReplies);
+router.post("/:postId/comment/:commentId/reply", verifyToken, postMethod.createReply);
+router.put("/:postId/comment/:commentId/reply/:replyId", verifyToken, postMethod.updateReply);
+router.delete("/:postId/comment/:commentId/reply/:replyId", verifyToken, postMethod.deleteReply);
 
 // Create a post
 router.post("/", verifyToken, postMethod.createPostHandler);

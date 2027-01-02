@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { AdminPanelSettings } from "@mui/icons-material";
-import { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 export default function GroupMembers({ user, isAdmin = false }) {
   if (!user) return null;
@@ -12,6 +12,8 @@ export default function GroupMembers({ user, isAdmin = false }) {
         src={getMediaUrl(user.profilePicture, DEFAULT_AVATAR)}
         alt={user.username}
         className="group-member-avatar"
+        referrerPolicy="no-referrer"
+        onError={handleAvatarError}
       />
       <div className="group-member-info">
         <span className="group-member-name">{user.username}</span>

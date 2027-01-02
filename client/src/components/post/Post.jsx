@@ -16,7 +16,9 @@ import { Link } from "react-router-dom";
 import moment from "moment";
 import { AuthContext } from "../../context/AuthContext";
 import Comments from "../comments/Comments";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
+
+const COMMENTS_PAGE_SIZE = 5;
 
 export default function Post({
   post,
@@ -50,7 +52,18 @@ export default function Post({
   const [showComments, setShowComments] = useState(defaultShowComments);
   const [commentData, setCommentData] = useState("");
   const [commentBusy, setCommentBusy] = useState(false);
-  const [comments, setComments] = useState(post.comments || []);
+  const initialComments = Array.isArray(post.comments) ? post.comments : [];
+  const initialTotalComments =
+    typeof post.commentCount === "number" ? post.commentCount : initialComments.length;
+  const [comments, setComments] = useState(initialComments);
+  const [totalComments, setTotalComments] = useState(initialTotalComments);
+  const [commentsOffset, setCommentsOffset] = useState(initialComments.length);
+  const [hasMoreComments, setHasMoreComments] = useState(
+    typeof post.hasMoreComments === "boolean"
+      ? post.hasMoreComments
+      : initialTotalComments > initialComments.length
+  );
+  const [loadingMoreComments, setLoadingMoreComments] = useState(false);
   const [isSaved, setIsSaved] = useState(
     typeof post.isSaved === "boolean"
       ? post.isSaved
@@ -84,10 +97,18 @@ export default function Post({
   }, [post.desc]);
 
   useEffect(() => {
-    if (Array.isArray(post.comments)) {
-      setComments(post.comments);
-    }
-  }, [post._id, post.comments]);
+    const nextComments = Array.isArray(post.comments) ? post.comments : [];
+    const nextTotal =
+      typeof post.commentCount === "number" ? post.commentCount : nextComments.length;
+    setComments(nextComments);
+    setTotalComments(nextTotal);
+    setCommentsOffset(nextComments.length);
+    setHasMoreComments(
+      typeof post.hasMoreComments === "boolean"
+        ? post.hasMoreComments
+        : nextTotal > nextComments.length
+    );
+  }, [post._id, post.comments, post.commentCount, post.hasMoreComments]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -138,13 +159,49 @@ export default function Post({
       const res = await api.put(`/api/posts/comment/${post._id}`, {
         comment: trimmed,
       });
-      setComments((prev) => [...prev, res.data]);
+      // Prepend because comments are ordered newest-first
+      setComments((prev) => [res.data, ...prev]);
+      setTotalComments((prev) => prev + 1);
+      setCommentsOffset((prev) => prev + 1);
       setCommentData("");
     } catch (err) {
       console.error("Failed to add comment:", err.message);
       showTransientStatus("Could not post comment");
     } finally {
       setCommentBusy(false);
+    }
+  };
+
+  const handleLoadMoreComments = async () => {
+    if (!hasMoreComments || loadingMoreComments) return;
+    setLoadingMoreComments(true);
+    try {
+      const res = await api.get(
+        `/api/posts/${post._id}/comments?skip=${commentsOffset}&limit=${COMMENTS_PAGE_SIZE}`
+      );
+      if (res.data && Array.isArray(res.data.comments)) {
+        const fetched = res.data.comments;
+        setComments((prev) => {
+          const existingIds = new Set(prev.map((c) => c._id));
+          return [...prev, ...fetched.filter((c) => !existingIds.has(c._id))];
+        });
+        setCommentsOffset((prev) => prev + fetched.length);
+        if (typeof res.data.totalComments === "number") {
+          setTotalComments(res.data.totalComments);
+        }
+        setHasMoreComments(Boolean(res.data.hasMore));
+      }
+    } catch (err) {
+      console.error("Failed to load more comments:", err.message);
+    } finally {
+      setLoadingMoreComments(false);
+    }
+  };
+
+  const handleCommentsScroll = (e) => {
+    const el = e.currentTarget;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight <= 60) {
+      handleLoadMoreComments();
     }
   };
 
@@ -159,8 +216,14 @@ export default function Post({
   };
 
   const handleDeleteComment = async (commentId) => {
-    await api.delete(`/api/posts/${post._id}/comment/${commentId}`);
+    const res = await api.delete(`/api/posts/${post._id}/comment/${commentId}`);
     setComments((prev) => prev.filter((c) => c._id !== commentId));
+    setCommentsOffset((prev) => Math.max(0, prev - 1));
+    if (res.data && typeof res.data.totalComments === "number") {
+      setTotalComments(res.data.totalComments);
+    } else {
+      setTotalComments((prev) => Math.max(0, prev - 1));
+    }
     showTransientStatus("Comment deleted");
   };
 
@@ -234,6 +297,8 @@ export default function Post({
                 alt={authorUsername}
                 className="post-profile-pic"
                 loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={handleAvatarError}
               />
               <div className="post-author-meta">
                 <div className="post-author-line">
@@ -362,7 +427,7 @@ export default function Post({
               className="post-comments-count-btn"
               onClick={() => setShowComments((prev) => !prev)}
             >
-              {comments.length} {comments.length === 1 ? "comment" : "comments"}
+              {totalComments} {totalComments === 1 ? "comment" : "comments"}
             </button>
           </div>
         </div>
@@ -403,6 +468,8 @@ export default function Post({
                 className="commenter-profilePic"
                 src={getMediaUrl(currentUser?.profilePicture, DEFAULT_AVATAR)}
                 alt={currentUser?.username || "You"}
+                referrerPolicy="no-referrer"
+                onError={handleAvatarError}
               />
               <input
                 type="text"
@@ -426,10 +493,11 @@ export default function Post({
             {comments.length === 0 ? (
               <div className="comment-empty">No comments yet. Be the first to comment!</div>
             ) : (
-              <div className="comment-list">
+              <div className="comment-list" onScroll={handleCommentsScroll}>
                 {comments.map((comment, idx) => (
                   <Comments
                     key={comment._id || idx}
+                    postId={post._id}
                     comment={comment}
                     currentUser={currentUser}
                     isPostOwner={isOwner}
@@ -437,6 +505,20 @@ export default function Post({
                     onDelete={handleDeleteComment}
                   />
                 ))}
+
+                {loadingMoreComments && (
+                  <div className="comment-loading-more">Loading more comments...</div>
+                )}
+
+                {!loadingMoreComments && hasMoreComments && (
+                  <button
+                    type="button"
+                    className="comment-load-more-trigger"
+                    onClick={handleLoadMoreComments}
+                  >
+                    Scroll or tap for more comments ({comments.length} of {totalComments})
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -20,7 +20,7 @@ import { AuthContext } from "../../context/AuthContext";
 import { useThemeMode } from "../../context/ThemeContext";
 import { useSocket } from "../../context/SocketContext";
 import { useLogout } from "../../hooks/useLogout";
-import api, { getMediaUrl, DEFAULT_AVATAR } from "../../api";
+import api, { getMediaUrl, DEFAULT_AVATAR, handleAvatarError } from "../../api";
 
 export default function Topbar({ menu, setmenu }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -207,6 +207,8 @@ export default function Topbar({ menu, setmenu }) {
                     className="search-item-avatar"
                     src={getMediaUrl(u.profilePicture, DEFAULT_AVATAR)}
                     alt={u.username}
+                    referrerPolicy="no-referrer"
+                    onError={handleAvatarError}
                   />
                   <div className="search-item-text">
                     <span className="search-item-title">{u.username}</span>
@@ -430,6 +432,8 @@ export default function Topbar({ menu, setmenu }) {
                 className="topbar-avatar-img"
                 src={getMediaUrl(currentUser?.profilePicture, DEFAULT_AVATAR)}
                 alt={currentUser?.username || "User"}
+                referrerPolicy="no-referrer"
+                onError={handleAvatarError}
               />
             </button>
 
@@ -440,6 +444,8 @@ export default function Topbar({ menu, setmenu }) {
                     className="profile-dropdown-avatar"
                     src={getMediaUrl(currentUser.profilePicture, DEFAULT_AVATAR)}
                     alt={currentUser.username}
+                    referrerPolicy="no-referrer"
+                    onError={handleAvatarError}
                   />
                   <div className="profile-dropdown-info">
                     <div className="profile-dropdown-name">{currentUser.username}</div>
